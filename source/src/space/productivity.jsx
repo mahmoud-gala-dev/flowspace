@@ -88,6 +88,7 @@ export function periodStart(period) {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
   if (period === 'month') return new Date(d.getFullYear(), d.getMonth(), 1);
+  if (period === 'day') return d;
   const dow = d.getDay();               // 0 = Sunday
   const sinceMonday = (dow + 6) % 7;    // ClickUp's default week starts on Monday
   const s = new Date(d);
@@ -140,7 +141,7 @@ export function GoalsView({ doc, update, lang, t }) {
 
   const typeLabel = (type) => type === 'tasks' ? L(lang, 'مهام مكتملة', 'Tasks completed')
     : type === 'time' ? L(lang, 'ساعات مسجّلة', 'Hours tracked') : L(lang, 'يدوي', 'Manual');
-  const periodLabel = (p) => p === 'month' ? L(lang, 'الشهر ده', 'This month') : L(lang, 'الأسبوع ده', 'This week');
+  const periodLabel = (p) => p === 'month' ? L(lang, 'الشهر ده', 'This month') : p === 'day' ? L(lang, 'النهارده', 'Today') : L(lang, 'الأسبوع ده', 'This week');
 
   return (
     <div className="goals-wrap">
@@ -185,6 +186,7 @@ export function GoalsView({ doc, update, lang, t }) {
                 <input className="input input-sm" type="number" min="1" value={goal.target}
                   onChange={e => patchGoal(goal.id, { target: Math.max(1, Number(e.target.value) || 1) })} />
                 <select className="select input-sm" value={goal.period} onChange={e => patchGoal(goal.id, { period: e.target.value })}>
+                  <option value="day">{L(lang, 'يومي', 'Daily')}</option>
                   <option value="week">{L(lang, 'أسبوعي', 'Weekly')}</option>
                   <option value="month">{L(lang, 'شهري', 'Monthly')}</option>
                 </select>
@@ -222,6 +224,7 @@ export function GoalsView({ doc, update, lang, t }) {
               <div className="grow">
                 <label className="label">{t('period')}</label>
                 <select className="select" value={draft.period} onChange={e => setDraft({ ...draft, period: e.target.value })}>
+                  <option value="day">{L(lang, 'كل يوم', 'Every day')}</option>
                   <option value="week">{L(lang, 'كل أسبوع', 'Every week')}</option>
                   <option value="month">{L(lang, 'كل شهر', 'Every month')}</option>
                 </select>

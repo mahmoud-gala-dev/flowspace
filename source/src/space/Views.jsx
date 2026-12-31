@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Icon, cls, EmptyState, Checkbox } from '../shared/ui';
 import { PRIORITIES, statusOf, isClosed, taskDueState, totalTracked, fmtClock } from './seed';
 import { fmtDate, todayISO } from '../shared/store';
@@ -147,61 +147,151 @@ export function BoardView({ entry, t, lang, dnd, onOpen, onPatch, onAdd, hideDon
 /* ------------------------------------------------------------------ calendar */
 export function CalendarView({ entry, t, lang, onOpen, onPatch }) {
   const { list } = entry;
-  const [cursor, setCursor] = useState(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1);
-  });
-  const year = cursor.getFullYear();
-  const month = cursor.getMonth();
-  const first = new Date(year, month, 1);
-  const startDow = first.getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const cells = [];
-  for (let i = 0; i < startDow; i++) {
-    const d = new Date(year, month, i - startDow + 1);
-    cells.push({ date: d, out: true });
-  }
-  for (let i = 1; i <= daysInMonth; i++) cells.push({ date: new Date(year, month, i), out: false });
-  while (cells.length % 7 !== 0) {
-    const d = new Date(year, month + 1, cells.length - daysInMonth - startDow + 1);
-    cells.push({ date: d, out: true });
-  }
+  const L = (ar, en) => (lang === 'ar' ? ar : en);
+  const [mode, setMode] = useState(() => localStorage.getItem('cu-cal-mode') || 'month');
+  useEffect(() => { localStorage.setItem('cu-cal-mode', mode); }, [mode]);
+  const [cursor, setCursor] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); });
+  const [dragId, setDragId] = useState(null);
   const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  const dows = lang === 'ar' ? ['أحد', 'اثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const monthLabel = cursor.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric' });
+  const dows = lang === 'ar' ? ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const dowsShort = lang === 'ar' ? ['أحد', 'اثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const hours = Array.from({ length: 16 }, (_, i) => i + 7);   // 07:00 - 22:00
+
+  const step = (dir) => {
+    const d = new Date(cursor);
+    if (mode === 'month') d.setMonth(d.getMonth() + dir);
+    else if (mode === 'week') d.setDate(d.getDate() + 7 * dir);
+    else d.setDate(d.getDate() + dir);
+    setCursor(d);
+  };
+  const title = mode === 'month'
+    ? cursor.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric' })
+    : mode === 'week'
+      ? (() => { const s = new Date(cursor); s.setDate(s.getDate() - s.getDay());
+        const e = new Date(s); e.setDate(e.getDate() + 6);
+        const f = (x) => x.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short' });
+        return f(s) + ' – ' + f(e); })()
+      : cursor.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  const dropOn = (e, dateKey, hour) => {
+    e.preventDefault();
+    const id = dragId || e.dataTransfer.getData('text/plain');
+    const task = list.tasks.find(x => x.id === id);
+    if (!task) return;
+    const patch = { due: dateKey };
+    patch.time = hour === null || hour === undefined ? '' : String(hour).padStart(2, '0') + ':00';
+    onPatch(task, patch);
+    setDragId(null);
+  };
+
+  const Card = ({ task, withTime }) => {
+    const st = statusOf(list, task.statusId);
+    return (
+      <div className="cal-task" draggable
+        onDragStart={(e) => { setDragId(task.id); try { e.dataTransfer.setData('text/plain', task.id); } catch (err) { /* ignore */ } e.dataTransfer.effectAllowed = 'move'; }}
+        onClick={() => onOpen(task)} title={task.title}>
+        <span className="dot" style={{ background: st.color }} />
+        {withTime && task.time ? <span className="cal-time">{task.time}</span> : null}
+        <span>{task.title}</span>
+      </div>
+    );
+  };
+
+  const head = (
+    <div className="cal-head">
+      <button className="icon-btn" onClick={() => step(-1)}><Icon name="chevron" style={{ transform: lang === 'ar' ? 'rotate(180deg)' : 'none' }} /></button>
+      <div className="cal-month">{title}</div>
+      <button className="icon-btn" onClick={() => step(1)}><Icon name="chevron" style={{ transform: lang === 'ar' ? 'rotate(0deg)' : 'rotate(180deg)' }} /></button>
+      <button className="btn btn-sm" onClick={() => setCursor(new Date())}>{t('today')}</button>
+      <div className="grow" />
+      <div className="segmented cal-seg">
+        {[['day', L('يوم', 'Day')], ['week', L('أسبوع', 'Week')], ['month', L('شهر', 'Month')]].map(([k, label]) => (
+          <button key={k} className={cls(mode === k && 'is-active')} onClick={() => setMode(k)}>{label}</button>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (mode === 'month') {
+    const year = cursor.getFullYear(); const month = cursor.getMonth();
+    const first = new Date(year, month, 1);
+    const startDow = first.getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < startDow; i++) cells.push({ date: new Date(year, month, i - startDow + 1), out: true });
+    for (let i = 1; i <= daysInMonth; i++) cells.push({ date: new Date(year, month, i), out: false });
+    while (cells.length % 7 !== 0) cells.push({ date: new Date(year, month + 1, cells.length - daysInMonth - startDow + 1), out: true });
+    return (
+      <div className="cal-wrap">
+        {head}
+        <div className="cal-grid">
+          {dowsShort.map(d => <div className="cal-dow" key={d}>{d}</div>)}
+          {cells.map((cell, i) => {
+            const key = iso(cell.date);
+            const dayTasks = list.tasks.filter(x => x.due === key);
+            const isToday = key === todayISO();
+            return (
+              <div key={i} className={cls('cal-cell', cell.out && 'is-out', isToday && 'is-today')}
+                onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
+                onDrop={(e) => dropOn(e, key, null)}>
+                <div className="cal-num">{cell.date.getDate()}</div>
+                {dayTasks.slice(0, 3).map(task => <Card key={task.id} task={task} />)}
+                {dayTasks.length > 3 && <div className="tiny muted">+{dayTasks.length - 3}</div>}
+              </div>
+            );
+          })}
+        </div>
+        <div className="cal-hint">{L('اسحب أي مهمة وحطها على يوم تاني لتغيير تاريخها.', 'Drag a task onto another day to reschedule it.')}</div>
+      </div>
+    );
+  }
+
+  const days = mode === 'week'
+    ? (() => { const s = new Date(cursor); s.setDate(s.getDate() - s.getDay()); return Array.from({ length: 7 }, (_, i) => { const d = new Date(s); d.setDate(d.getDate() + i); return d; }); })()
+    : [cursor];
 
   return (
     <div className="cal-wrap">
-      <div className="cal-head">
-        <button className="icon-btn" onClick={() => setCursor(new Date(year, month - 1, 1))}><Icon name="chevron" style={{ transform: lang === 'ar' ? 'rotate(180deg)' : 'none' }} /></button>
-        <div className="cal-month">{monthLabel}</div>
-        <button className="icon-btn" onClick={() => setCursor(new Date(year, month + 1, 1))}><Icon name="chevron" /></button>
-        <div className="grow" />
-        <button className="btn btn-sm" onClick={() => { const d = new Date(); setCursor(new Date(d.getFullYear(), d.getMonth(), 1)); }}>{t('today')}</button>
-      </div>
-      <div className="cal-grid">
-        {dows.map(d => <div className="cal-dow" key={d}>{d}</div>)}
-        {cells.map((cell, i) => {
-          const key = iso(cell.date);
-          const dayTasks = list.tasks.filter(x => x.due === key);
-          const isToday = key === todayISO();
+      {head}
+      <div className={cls('cal-time-grid', mode === 'day' && 'is-day')}>
+        <div className="cal-tg-corner" />
+        {days.map(d => (
+          <div key={'h' + iso(d)} className={cls('cal-tg-dayhead', iso(d) === todayISO() && 'is-today')}>
+            <span className="dow">{dows[d.getDay()]}</span>
+            <span className="num">{d.getDate()}</span>
+          </div>
+        ))}
+        <div className="cal-tg-allday-label">{L('طول اليوم', 'All day')}</div>
+        {days.map(d => {
+          const key = iso(d);
+          const rows = list.tasks.filter(x => x.due === key && !x.time);
           return (
-            <div key={i} className={cls('cal-cell', cell.out && 'is-out', isToday && 'is-today')}>
-              <div className="cal-num">{cell.date.getDate()}</div>
-              {dayTasks.slice(0, 3).map(task => {
-                const st = statusOf(list, task.statusId);
-                return (
-                  <div className="cal-task" key={task.id} onClick={() => onOpen(task)}>
-                    <span className="dot" style={{ background: st.color }} />
-                    <span>{task.title}</span>
-                  </div>
-                );
-              })}
-              {dayTasks.length > 3 && <div className="tiny muted">+{dayTasks.length - 3}</div>}
+            <div key={'a' + key} className="cal-tg-allday"
+              onDragOver={(e) => { e.preventDefault(); }}
+              onDrop={(e) => dropOn(e, key, null)}>
+              {rows.map(task => <Card key={task.id} task={task} />)}
             </div>
           );
         })}
+        {hours.map(h => (
+          <React.Fragment key={'r' + h}>
+            <div className="cal-tg-hour">{String(h).padStart(2, '0')}:00</div>
+            {days.map(d => {
+              const key = iso(d);
+              const rows = list.tasks.filter(x => x.due === key && x.time && Number(String(x.time).slice(0, 2)) === h);
+              return (
+                <div key={key + h} className={cls('cal-tg-cell', key === todayISO() && 'is-today')}
+                  onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('is-over'); }}
+                  onDragLeave={(e) => e.currentTarget.classList.remove('is-over')}
+                  onDrop={(e) => { e.currentTarget.classList.remove('is-over'); dropOn(e, key, h); }}>
+                  {rows.map(task => <Card key={task.id} task={task} withTime />)}
+                </div>
+              );
+            })}
+          </React.Fragment>
+        ))}
       </div>
+      <div className="cal-hint">{L('اسحب المهمة على يوم أو ساعة تانية لتغيير ميعادها.', 'Drag a task to another day or hour to reschedule it.')}</div>
     </div>
   );
 }

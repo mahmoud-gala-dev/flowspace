@@ -9,7 +9,7 @@ import { useDnd } from '../shared/dnd';
 import { seedSpace, findList, allLists, newTask, newList, statusOf, isClosed, taskDueState, SPACE_COLORS, STATUS_COLORS, PRIORITIES, GROUP_ORDER, spawnNextOccurrence } from './seed';
 import { DocsView, GoalsView, FormsView } from './productivity';
 import { ListView, BoardView, CalendarView, GanttView } from './Views';
-import { AutomationsModal, TableView, FieldsEditor, NotifPanel, Dashboard, ArchiveView } from './extras';
+import { AutomationsModal, TableView, FieldsEditor, NotifPanel, Dashboard, ArchiveView, InboxView, ActivityView, TemplatePicker } from './extras';
 import { CU_THEMES, CU_LOCATION_COLORS, SPACE_ICONS, DEFAULT_THEME, applyTheme, resolveAppearance, themeName } from './themes';
 import TaskPanel from './TaskPanel';
 
@@ -31,6 +31,7 @@ export default function SpaceApp() {
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(false);
+  const [tplDialog, setTplDialog] = useState(null);   // { spaceId, folderId }
   const [railCollapsed, setRailCollapsed] = useState(() => localStorage.getItem('cu-rail') === '1');
   const [bannerHidden, setBannerHidden] = useState(() => localStorage.getItem('cu-banner') === '1');
   const [installEvt, setInstallEvt] = useState(null);
@@ -93,17 +94,36 @@ export default function SpaceApp() {
     const allListsFlat = (d) => (d.spaces || []).flatMap(sp => [...(sp.lists || []), ...(sp.folders || []).flatMap(f => f.lists || [])]);
     const tick = () => {
       const now = new Date().toISOString().slice(0, 16);
-      const due = allListsFlat(doc).reduce((n, l) => n + (l.tasks || []).filter(tk => tk.remindAt && !tk.reminded && tk.remindAt <= now).length, 0);
-      if (!due) return;
+      const fired = [];
+      allListsFlat(doc).forEach(l => (l.tasks || []).forEach(tk => {
+        if (tk.remindAt && !tk.reminded && tk.remindAt <= now) fired.push({ listId: l.id, taskId: tk.id, title: tk.title, listName: l.name });
+      }));
+      if (!fired.length) return;
       update(d => {
         d.notifs = d.notifs || [];
-        allListsFlat(d).forEach(l => (l.tasks || []).forEach(tk => {
-          if (tk.remindAt && !tk.reminded && tk.remindAt <= now) {
-            tk.reminded = true;
-            d.notifs.unshift({ id: 'n-' + Math.random().toString(36).slice(2, 9), text: (lang === 'ar' ? 'تذكير: ' : 'Reminder: ') + tk.title, at: new Date().toISOString(), read: false });
-          }
-        }));
+        fired.forEach(f => {
+          const l = allListsFlat(d).find(x => x.id === f.listId);
+          const tk = l && (l.tasks || []).find(x => x.id === f.taskId);
+          if (!tk || !tk.remindAt || tk.reminded) return;
+          tk.reminded = true;
+          d.notifs.unshift({
+            id: 'n-' + Math.random().toString(36).slice(2, 9),
+            kind: 'reminder', taskId: f.taskId, listId: f.listId,
+            text: (lang === 'ar' ? 'تذكير: ' : 'Reminder: ') + f.title,
+            at: new Date().toISOString(), read: false,
+          });
+        });
       });
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        fired.forEach(f => {
+          try {
+            const n = new Notification(lang === 'ar' ? 'تذكير: ' + f.title : 'Reminder: ' + f.title, {
+              body: (lang === 'ar' ? 'القائمة: ' : 'List: ') + (f.listName || ''), icon: './icon-192.png', tag: 'fs-' + f.taskId, lang,
+            });
+            n.onclick = () => { window.focus(); n.close(); };
+          } catch (e) { /* notification not available */ }
+        });
+      }
     };
     tick();
     const iv = setInterval(tick, 60000);
@@ -202,6 +222,27 @@ export default function SpaceApp() {
       else s.lists.push(nl);
     });
     setSel({ type: 'list', listId: nl.id });
+  };
+  const addListFromTemplate = (spaceId, folderId, tpl) => {
+    const src = tpl.list || {};
+    const idMap = {};
+    const statuses = (src.statuses || []).map(st => { const nid = 'st-' + Math.random().toString(36).slice(2, 7); idMap[st.id] = nid; return { ...st, id: nid }; });
+    const nl = {
+      ...JSON.parse(JSON.stringify(src)),
+      id: 'l-' + Math.random().toString(36).slice(2, 9),
+      name: tpl.name,
+      statuses: statuses.length ? statuses : undefined,
+      tasks: [],
+    };
+    if (!nl.statuses) delete nl.statuses;
+    update(d => {
+      const sp = d.spaces.find(x => x.id === spaceId);
+      if (!sp) return;
+      if (folderId) { const f = sp.folders.find(x => x.id === folderId); f.lists.push(nl); }
+      else sp.lists.push(nl);
+    });
+    setSel({ type: 'list', listId: nl.id });
+    toasts.push(lang === 'ar' ? 'اتعملت قايمة من القالب' : 'List created from template');
   };
   const deleteSpace = async (space) => {
     const ok = await confirm.ask({ title: t('confirm_delete_space'), body: space.name, confirmText: t('yes_delete'), cancelText: t('cancel') });
@@ -304,8 +345,26 @@ export default function SpaceApp() {
           id: task.id, label: task.title || '—', hint: l.name, icon: 'check', tags,
           run: () => { setSel({ type: 'list', listId: l.id }); setOpenTaskId(task.id); },
         });
+        (task.comments || []).forEach(c => {
+          const txt = String(c.text || '').trim();
+          if (!txt) return;
+          items.push({
+            id: task.id + ':' + c.id, label: txt.slice(0, 90), hint: (lang === 'ar' ? 'تعليق في: ' : 'Comment on: ') + (task.title || ''), icon: 'comment',
+            tags: ['comment', 'list:' + l.name], run: () => { setSel({ type: 'list', listId: l.id }); setOpenTaskId(task.id); },
+          });
+        });
+        if (task.desc && String(task.desc).trim()) {
+          items.push({
+            id: task.id + ':desc', label: (lang === 'ar' ? 'وصف: ' : 'Description: ') + String(task.desc).slice(0, 70), hint: task.title || '', icon: 'file',
+            tags: ['desc', 'list:' + l.name], run: () => { setSel({ type: 'list', listId: l.id }); setOpenTaskId(task.id); },
+          });
+        }
       });
     });
+    (doc.docs || []).forEach(dc => items.push({
+      id: 'doc-' + dc.id, label: dc.title || dc.name || '—', hint: lang === 'ar' ? 'مستند' : 'Doc', icon: 'file',
+      tags: ['doc'], run: () => setSel({ type: 'docs', listId: null }),
+    }));
     return items;
   }, [doc]);
 
@@ -427,6 +486,10 @@ export default function SpaceApp() {
             <button className={cls('rail-item', sel.type === 'home' && 'is-active')} onClick={() => setSel({ type: 'home', listId: null })}>
               <Icon name="home" />{t('home')}
             </button>
+            <button className={cls('rail-item', sel.type === 'inbox' && 'is-active')} onClick={() => { setSel({ type: 'inbox', listId: null }); setRailOpen(false); }}>
+              <Icon name="inbox" />{lang === 'ar' ? 'صندوق الوارد' : 'Inbox'}
+              {(doc.notifs || []).filter(n => !n.read).length > 0 && <span className="count">{(doc.notifs || []).filter(n => !n.read).length}</span>}
+            </button>
             <button className="rail-item" onClick={() => setPaletteOpen(true)}>
               <Icon name="search" />{t('search')}
               <span className="count"><span className="kbd">Ctrl K</span></span>
@@ -434,7 +497,7 @@ export default function SpaceApp() {
 
             <div className="rail-group">
               <div className="rail-label"><span>{t('workspace')}</span></div>
-              {[['docs', t('docs'), 'file', (doc.docs || []).length], ['goals', t('goals'), 'target', (doc.goals || []).length], ['forms', t('forms'), 'form', (doc.forms || []).length], ['archive', lang === 'ar' ? 'الأرشيف' : 'Archive', 'archive', (doc.archive || []).length]].map(([id, label, icon, count]) => (
+              {[['docs', t('docs'), 'file', (doc.docs || []).length], ['goals', t('goals'), 'target', (doc.goals || []).length], ['forms', t('forms'), 'form', (doc.forms || []).length], ['activity', lang === 'ar' ? 'سجل النشاط' : 'Activity', 'clock', 0], ['archive', lang === 'ar' ? 'الأرشيف' : 'Archive', 'archive', (doc.archive || []).length]].map(([id, label, icon, count]) => (
                 <button key={id} className={cls('rail-item', sel.type === id && 'is-active')}
                   onClick={() => { setSel({ type: id, listId: null }); setRailOpen(false); }}>
                   <Icon name={icon} />{label}
@@ -462,6 +525,7 @@ export default function SpaceApp() {
                         { label: space.name },
                         { label: t('add_folder'), icon: 'folder', onClick: () => askName(t('add_folder'), '', (v) => addFolder(space.id, v)) },
                         { label: t('add_list'), icon: 'list', onClick: () => askName(t('list_name'), '', (v) => addListTo(space.id, null, v)) },
+                        { label: lang === 'ar' ? 'قايمة من قالب' : 'List from template', icon: 'copy', onClick: () => setTplDialog({ spaceId: space.id, folderId: null }) },
                         { label: t('rename'), icon: 'edit', onClick: () => askName(t('space_name'), space.name, (v) => update(d => { d.spaces.find(s => s.id === space.id).name = v; })) },
                         { label: t('space_color_icon'), icon: 'sparkle', onClick: () => setSpaceDialog(space.id) },
                         '-',
@@ -698,6 +762,9 @@ export default function SpaceApp() {
           {sel.type === 'docs' && <div className="view-scroll"><DocsView doc={doc} update={update} lang={lang} t={t} /></div>}
           {sel.type === 'goals' && <div className="view-scroll"><GoalsView doc={doc} update={update} lang={lang} t={t} /></div>}
           {sel.type === 'forms' && <div className="view-scroll"><FormsView doc={doc} update={update} lang={lang} t={t} toast={(m) => toasts.push(m)} /></div>}
+          {sel.type === 'activity' && <div className="view-scroll"><ActivityView doc={doc} lang={lang} t={t} /></div>}
+          {sel.type === 'inbox' && <div className="view-scroll"><InboxView doc={doc} update={update} lang={lang} t={t}
+            onOpenTask={(row) => { if (row && row.task && row.list) openFromHome(row); }} /></div>}
           {sel.type === 'archive' && <div className="view-scroll"><ArchiveView doc={doc} update={update} lang={lang} t={t} /></div>}
         </main>
         </div>
@@ -809,6 +876,24 @@ export default function SpaceApp() {
                 ))}
               </div>
             </div>
+            <div>
+              <div className="label mb-2">{lang === 'ar' ? 'ساعات العمل' : 'Working hours'}</div>
+              <div className="row" style={{ gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <div>
+                  <div className="tiny muted">{lang === 'ar' ? 'من' : 'From'}</div>
+                  <input className="input input-sm" type="time" value={(doc.settings && doc.settings.workStart) || '09:00'}
+                    onChange={e => update(d => { d.settings = { ...(d.settings || {}), workStart: e.target.value }; })} />
+                </div>
+                <div>
+                  <div className="tiny muted">{lang === 'ar' ? 'لـ' : 'To'}</div>
+                  <input className="input input-sm" type="time" value={(doc.settings && doc.settings.workEnd) || '17:00'}
+                    onChange={e => update(d => { d.settings = { ...(d.settings || {}), workEnd: e.target.value }; })} />
+                </div>
+                <div className="tiny muted" style={{ paddingBottom: 6 }}>
+                  {lang === 'ar' ? 'بتظهر في تقرير الوقت كهدف يومي.' : 'Shows up in the time report as the daily target.'}
+                </div>
+              </div>
+            </div>
             <div className="small muted">{lang === 'ar'
               ? 'زي ClickUp بالظبط: مفيش خلفيات صور في ClickUp — الخلفية بتتغيّر بلون الثيم (بيغيّر الأزرار واللينكات والتفاصيل) ولون كل مساحة.'
               : 'Same as ClickUp: there are no photo backgrounds. The look comes from the theme colour (buttons, links, highlights) plus each Space\'s own colour.'}</div>
@@ -873,7 +958,16 @@ export default function SpaceApp() {
 
         <AutomationsModal open={autoOpen} onClose={() => setAutoOpen(false)} doc={doc} update={update} list={list} lang={lang} t={t} />
         {fieldsOpen && list && <FieldsEditor open={fieldsOpen} onClose={() => setFieldsOpen(false)} list={list} update={update} lang={lang} t={t} />}
-        <NotifPanel open={notifOpen} onClose={() => setNotifOpen(false)} doc={doc} update={update} lang={lang} t={t} />
+        <TemplatePicker open={!!tplDialog} doc={doc} lang={lang} onClose={() => setTplDialog(null)}
+          onPick={(tp) => tplDialog && addListFromTemplate(tplDialog.spaceId, tplDialog.folderId, tp)} />
+        <NotifPanel open={notifOpen} onClose={() => setNotifOpen(false)} doc={doc} update={update} lang={lang} t={t}
+          onOpenTask={(n) => {
+            const entry2 = findList(doc, n.listId);
+            if (!entry2) return;
+            setNotifOpen(false);
+            setSel({ type: 'list', listId: n.listId });
+            setOpenTaskId(n.taskId);
+          }} />
 
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems}
           placeholder={t('search_all')} emptyText={t('no_results')} />

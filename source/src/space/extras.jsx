@@ -197,31 +197,136 @@ export function FieldsEditor({ open, onClose, list, update, lang, t }) {
 }
 
 /* ------------------------------------------------------------------ notifications */
-export function NotifPanel({ open, onClose, doc, update, lang, t }) {
+export function snoozeReminder(update, n, mins) {
+  const d = new Date(Date.now() + mins * 60000);
+  const pad = (v) => String(v).padStart(2, '0');
+  const at = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  update(doc => {
+    (doc.notifs || []).forEach(x => { if (x.id === n.id) x.read = true; });
+    (doc.spaces || []).forEach(sp => [...(sp.lists || []), ...(sp.folders || []).flatMap(f => f.lists || [])].forEach(l => {
+      if (l.id !== n.listId) return;
+      (l.tasks || []).forEach(tk => { if (tk.id === n.taskId) { tk.remindAt = at; tk.reminded = false; } });
+    }));
+  });
+}
+
+export function askNotifyPermission() {
+  try {
+    if (typeof Notification === 'undefined') return;
+    if (Notification.permission === 'default') Notification.requestPermission();
+  } catch (e) { /* not supported */ }
+}
+
+function NotifRow({ n, lang, update, onOpenTask }) {
+  const L = (ar, en) => (lang === 'ar' ? ar : en);
+  const isReminder = n.kind === 'reminder' && n.taskId && n.listId;
+  return (
+    <div className={cls('notif-row', !n.read && 'is-unread')}>
+      <Icon name="bell" size={14} />
+      <div className="grow">
+        <div className="small">{n.text}</div>
+        <div className="tiny muted">{fmtDate((n.at || '').slice(0, 10), lang)}</div>
+        {isReminder && (
+          <div className="notif-actions">
+            <button className="btn btn-xs" onClick={() => snoozeReminder(update, n, 10)}>{L('تأجيل ١٠ دقايق', 'Snooze 10m')}</button>
+            <button className="btn btn-xs" onClick={() => snoozeReminder(update, n, 60)}>{L('تأجيل ساعة', 'Snooze 1h')}</button>
+            {onOpenTask && <button className="btn btn-xs" onClick={() => onOpenTask(n)}>{L('افتح المهمة', 'Open task')}</button>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function NotifPanel({ open, onClose, doc, update, lang, t, onOpenTask }) {
   const L = (ar, en) => (lang === 'ar' ? ar : en);
   const notifs = (doc.notifs || []).slice(0, 40);
+  const canAsk = typeof Notification !== 'undefined' && Notification.permission === 'default';
   return (
     <Modal open={open} onClose={onClose} title={L('الإشعارات', 'Notifications')} size="sm"
       footer={<>
+        {canAsk && <button className="btn" onClick={askNotifyPermission}>{L('فعّل تنبيهات المتصفح', 'Enable browser alerts')}</button>}
         <button className="btn" onClick={() => update(d => { d.notifs = (d.notifs || []).map(n => ({ ...n, read: true })); })}>{L('تحديد الكل كمقروء', 'Mark all read')}</button>
         <button className="btn btn-primary" onClick={onClose}>{t('close')}</button>
       </>}>
       <div className="col" style={{ gap: 6 }}>
         {!notifs.length && <div className="small muted">{L('مفيش إشعارات.', 'No notifications.')}</div>}
-        {notifs.map(n => (
-          <div key={n.id} className={cls('notif-row', !n.read && 'is-unread')}>
-            <Icon name="bell" size={14} />
-            <div className="grow">
-              <div className="small">{n.text}</div>
-              <div className="tiny muted">{fmtDate((n.at || '').slice(0, 10), lang)}</div>
-            </div>
-          </div>
-        ))}
+        {notifs.map(n => <NotifRow key={n.id} n={n} lang={lang} update={update} onOpenTask={onOpenTask} />)}
       </div>
     </Modal>
   );
 }
 
+/* ------------------------------------------------------------------ inbox */
+export function InboxView({ doc, update, lang, t, onOpenTask }) {
+  const L = (ar, en) => (lang === 'ar' ? ar : en);
+  const flat = [];
+  (doc.spaces || []).forEach(sp => [...(sp.lists || []), ...(sp.folders || []).flatMap(f => f.lists || [])].forEach(l => flat.push({ space: sp.name, list: l })));
+  const today = todayISO();
+  const tasks = flat.flatMap(({ list }) => (list.tasks || []).map(tk => ({ task: tk, list })));
+  const overdue = tasks.filter(({ task, list }) => task.due && task.due < today && !isClosed(statusOf(list, task.statusId)));
+  const dueToday = tasks.filter(({ task, list }) => task.due === today && !isClosed(statusOf(list, task.statusId)));
+  const unread = (doc.notifs || []).filter(n => !n.read);
+  const canAsk = typeof Notification !== 'undefined' && Notification.permission === 'default';
+
+  const group = (title, icon, rows, tone) => (
+    <div className="inbox-group">
+      <div className="inbox-head"><Icon name={icon} size={15} /><span>{title}</span><span className="count">{rows.length}</span></div>
+      {!rows.length && <div className="small muted inbox-empty">{L('مفيش حاجة هنا.', 'Nothing here.')}</div>}
+      {rows.map(({ task, list }) => (
+        <div key={list.id + task.id} className="task-row home-row" onClick={() => onOpenTask && onOpenTask({ task, list })}>
+          <Checkbox checked={isClosed(statusOf(list, task.statusId))}
+            onChange={() => {
+              const closed = isClosed(statusOf(list, task.statusId));
+              const target = closed ? (list.statuses || []).find(x => x.group === 'active') || (list.statuses || [])[0] : (list.statuses || [])[(list.statuses || []).length - 1];
+              if (!target) return;
+              update(d => {
+                const ref = (d.spaces || []).flatMap(sp => [...(sp.lists || []), ...(sp.folders || []).flatMap(f => f.lists || [])]).find(x => x.id === list.id);
+                const tk = ref && (ref.tasks || []).find(x => x.id === task.id);
+                if (tk) { tk.statusId = target.id; if (target.group === 'closed') tk.closedAt = new Date().toISOString(); }
+              });
+            }} />
+          <div className="task-name"><span className="truncate">{task.title}</span></div>
+          <div className="task-cell hide-sm small muted"><span className="truncate">{list.name}</span></div>
+          <div className={cls('task-cell hide-sm', tone === 'overdue' && 'overdue')}>
+            {task.due ? <><Icon name="calendar" size={13} />{fmtDate(task.due, lang)}</> : '—'}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  return (
+    <div className="inbox-wrap">
+      <div className="page-head">
+        <div>
+          <div className="page-title">{L('صندوق الوارد', 'Inbox')}</div>
+          <div className="page-sub">{L('كل اللي محتاج انتباهك في مكان واحد: إشعارات، مهام متأخرة، ومستحقة النهارده.', 'Everything that needs your attention: notifications, overdue and due-today tasks.')}</div>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          {canAsk && <button className="btn" onClick={askNotifyPermission}><Icon name="bell" size={15} />{L('فعّل تنبيهات المتصفح', 'Enable browser alerts')}</button>}
+          <button className="btn" onClick={() => update(d => { d.notifs = (d.notifs || []).map(n => ({ ...n, read: true })); })}>{L('تحديد الكل كمقروء', 'Mark all read')}</button>
+        </div>
+      </div>
+      <div className="inbox-grid">
+        <div className="inbox-col">
+          <div className="inbox-group">
+            <div className="inbox-head"><Icon name="bell" size={15} /><span>{L('إشعارات غير مقروءة', 'Unread notifications')}</span><span className="count">{unread.length}</span></div>
+            {!unread.length && <div className="small muted inbox-empty">{L('مفيش إشعارات جديدة.', 'No new notifications.')}</div>}
+            {unread.map(n => <NotifRow key={n.id} n={n} lang={lang} update={update} onOpenTask={(x) => {
+              const l = flat.find(f => f.list.id === x.listId);
+              if (l) onOpenTask && onOpenTask({ task: (l.list.tasks || []).find(tk => tk.id === x.taskId) || {}, list: l.list });
+            }} />)}
+          </div>
+        </div>
+        <div className="inbox-col">
+          {group(L('متأخرة', 'Overdue'), 'clock', overdue, 'overdue')}
+          {group(L('مستحقة النهارده', 'Due today'), 'calendar', dueToday, 'today')}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /* ------------------------------------------------------------------ dashboard */
 export function Dashboard({ doc, lang, t, onOpenList }) {
@@ -306,6 +411,24 @@ export function Dashboard({ doc, lang, t, onOpenList }) {
           <span className="dash-time-total">{hrs(time.totalSecs)}</span>
           <span className="tiny muted">{L('إجمالي متسجل', 'total tracked')}</span>
         </div>
+        {(() => {
+          const st = doc.settings || {};
+          const ws = st.workStart || '09:00';
+          const we = st.workEnd || '17:00';
+          const target = Math.max(0, (Number(we.slice(0, 2)) + Number(we.slice(3, 5)) / 60) - (Number(ws.slice(0, 2)) + Number(ws.slice(3, 5)) / 60));
+          const todayKey = todayISO();
+          const todayRow = time.days.find(d => d.key === todayKey);
+          const todaySecs = todayRow ? todayRow.secs : 0;
+          const pct = target > 0 ? Math.min(100, Math.round((todaySecs / 3600) * 100 / target)) : 0;
+          return (
+            <div className="dash-hours">
+              <span className="tiny muted">{L('ساعات العمل', 'Working hours')}: <b>{ws} – {we}</b></span>
+              <span className="tiny muted">{L('الهدف اليومي', 'Daily target')}: <b>{target.toFixed(1)} {L('ساعة', 'h')}</b></span>
+              <span className="dash-track" style={{ flex: 1, minWidth: 80 }}><span className="dash-fill" style={{ width: pct + '%' }} /></span>
+              <span className="tiny">{hrs(todaySecs)} / {target.toFixed(1)}{L('س', 'h')}</span>
+            </div>
+          );
+        })()}
         <div className="dash-days">
           {time.days.map(d => (
             <div key={d.key} className="dash-day" title={hrs(d.secs)}>
@@ -387,5 +510,93 @@ export function ArchiveView({ doc, update, lang, t }) {
         </div>
       )}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ activity log */
+export function ActivityView({ doc, lang, t }) {
+  const L = (ar, en) => (lang === 'ar' ? ar : en);
+  const [spaceId, setSpaceId] = useState('');
+  const [kind, setKind] = useState('');
+  const spaces = doc.spaces || [];
+
+  const events = useMemo(() => {
+    const out = [];
+    const push = (e) => { if (e.at) out.push(e); };
+    spaces.forEach(sp => {
+      [...(sp.lists || []), ...(sp.folders || []).flatMap(f => f.lists || [])].forEach(l => {
+        (l.tasks || []).forEach(tk => {
+          const base = { spaceId: sp.id, space: sp.name, list: l.name, taskId: tk.id, listId: l.id, title: tk.title };
+          push({ ...base, kind: 'created', at: tk.createdAt, text: L('أنشأ مهمة', 'created a task') });
+          if (tk.closedAt) push({ ...base, kind: 'closed', at: tk.closedAt, text: L('أكمل مهمة', 'completed a task') });
+          (tk.comments || []).forEach(c => push({ ...base, kind: 'comment', at: c.at, text: L('علّق: ', 'commented: ') + String(c.text || '').slice(0, 90) }));
+          (tk.timeEntries || []).forEach(e => push({ ...base, kind: 'time', at: e.start, text: L('سجّل وقت', 'tracked time') + ' · ' + Math.round((e.secs || 0) / 60) + L(' د', ' min') }));
+        });
+      });
+    });
+    (doc.archive || []).forEach(a => push({ kind: 'archive', at: a.at, space: '', list: a.listName || '', title: a.task ? a.task.title : a.listName, text: L('أرشف', 'archived') }));
+    return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  }, [doc]);
+
+  const filtered = events.filter(e => (!spaceId || e.spaceId === spaceId) && (!kind || e.kind === kind));
+  const iconFor = { created: 'plus', closed: 'check', comment: 'comment', time: 'clock', archive: 'archive' };
+  const labelFor = {
+    created: L('إنشاء', 'Created'), closed: L('إكمال', 'Completed'), comment: L('تعليق', 'Comment'),
+    time: L('وقت', 'Time'), archive: L('أرشفة', 'Archive'),
+  };
+
+  return (
+    <div className="activity-wrap">
+      <div className="page-head">
+        <div>
+          <div className="page-title">{L('سجل النشاط', 'Activity log')}</div>
+          <div className="page-sub">{L('كل حركة حصلت في المساحة: مهام اتعملت، اكتملت، تعليقات، وقت متسجل، وأرشفة.', 'Everything that happened in the space: tasks created, completed, comments, tracked time, archiving.')}</div>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <select className="select input-sm" value={spaceId} onChange={e => setSpaceId(e.target.value)}>
+            <option value="">{L('كل المساحات', 'All spaces')}</option>
+            {spaces.map(sp => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+          </select>
+          <select className="select input-sm" value={kind} onChange={e => setKind(e.target.value)}>
+            <option value="">{L('كل الأنواع', 'All types')}</option>
+            {Object.keys(labelFor).map(k => <option key={k} value={k}>{labelFor[k]}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="activity-list">
+        {!filtered.length && <div className="small muted">{L('مفيش نشاط في الفترة دي.', 'No activity yet.')}</div>}
+        {filtered.slice(0, 120).map((e, i) => (
+          <div key={i} className="activity-row">
+            <span className={cls('activity-icon', 'is-' + e.kind)}><Icon name={iconFor[e.kind] || 'clock'} size={13} /></span>
+            <span className="activity-text small">
+              <b>{labelFor[e.kind]}</b> · {e.text} — <span className="muted">{e.title}</span>
+            </span>
+            <span className="tiny muted activity-where">{e.space ? e.space + ' › ' : ''}{e.list}</span>
+            <span className="tiny muted activity-at">{fmtDate(String(e.at).slice(0, 10), lang)} · {String(e.at).slice(11, 16)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ list templates */
+export function TemplatePicker({ open, onClose, doc, lang, onPick }) {
+  const L = (ar, en) => (lang === 'ar' ? ar : en);
+  const tpls = doc.listTemplates || [];
+  return (
+    <Modal open={open} onClose={onClose} title={L('قايمة جديدة من قالب', 'New list from template')} size="sm"
+      footer={<button className="btn" onClick={onClose}>{L('إغلاق', 'Close')}</button>}>
+      <div className="col" style={{ gap: 8 }}>
+        {!tpls.length && <div className="small muted">{L('مفيش قوالب محفوظة. احفظ أي قايمة كقالب من قائمة الزر الأيمن عليها.', 'No saved templates yet. Save any list as a template from its right-click menu.')}</div>}
+        {tpls.map(tp => (
+          <button key={tp.id} className="tpl-row" onClick={() => { onPick(tp); onClose(); }}>
+            <Icon name="copy" size={15} />
+            <span className="grow" style={{ textAlign: 'start' }}>{tp.name}</span>
+            <span className="tiny muted">{((tp.list && tp.list.statuses) || []).length} {L('حالة', 'statuses')}</span>
+          </button>
+        ))}
+      </div>
+    </Modal>
   );
 }

@@ -739,3 +739,61 @@ button.avatar { border: 0; cursor: pointer; }
 .archive-wrap { padding: 18px 16px 40px; }
 .archive-row { grid-template-columns: 24px minmax(0,1fr) 90px 150px 130px auto 30px; border-bottom: 1px solid var(--border); }
 .archive-row:hover { background: var(--surface-2); }
+
+/* inbox + reminder actions */
+.notif-actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.btn-xs { height: 24px; padding: 0 8px; font-size: 11.5px; border-radius: 4px; }
+.inbox-wrap { padding: 16px 20px 40px; }
+.inbox-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 980px) { .inbox-grid { grid-template-columns: 1fr; } }
+.inbox-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.inbox-group { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); overflow: hidden; }
+.inbox-head { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; font-size: 12.5px; font-weight: 600; color: var(--text); border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.inbox-head .count { margin-inline-start: auto; font-size: 11px; color: var(--muted); background: var(--surface-3); border-radius: 999px; padding: 1px 7px; }
+.inbox-empty { padding: 12px; }
+.inbox-group .notif-row { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+.inbox-group .task-row { border: 0; border-bottom: 1px solid var(--border); }
+
+/* calendar day / week grid */
+.cal-seg { margin-inline-start: 4px; }
+.cal-hint { margin-top: 8px; font-size: 11.5px; color: var(--text-3); }
+.cal-time-grid { display: grid; grid-template-columns: 58px repeat(7, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 8px; overflow: auto; max-height: calc(100vh - 230px); background: var(--surface); }
+.cal-time-grid.is-day { grid-template-columns: 58px minmax(0, 1fr); }
+.cal-tg-corner { background: var(--surface-2); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 2; }
+.cal-tg-dayhead { display: flex; align-items: center; justify-content: center; gap: 6px; height: 34px; font-size: 11.5px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border-bottom: 1px solid var(--border); border-inline-start: 1px solid var(--border); position: sticky; top: 0; z-index: 2; }
+.cal-tg-dayhead.is-today { color: var(--accent); }
+.cal-tg-dayhead .num { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--surface-3); font-size: 11px; }
+.cal-tg-dayhead.is-today .num { background: var(--accent); color: #fff; }
+.cal-tg-allday-label { font-size: 10.5px; color: var(--text-3); padding: 4px 6px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.cal-tg-allday { min-height: 30px; padding: 3px; display: flex; flex-direction: column; gap: 3px; border-bottom: 1px solid var(--border); border-inline-start: 1px solid var(--border); }
+.cal-tg-hour { font-size: 10.5px; color: var(--text-3); text-align: end; padding: 4px 6px 0 0; border-bottom: 1px solid var(--border); }
+.cal-tg-cell { min-height: 34px; padding: 2px; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--border); border-inline-start: 1px solid var(--border); }
+.cal-tg-cell.is-over { background: var(--accent-soft); outline: 1px dashed var(--accent); }
+.cal-time { font-size: 10px; color: var(--text-3); flex: 0 0 auto; }
+
+/* working hours line in the time report */
+.dash-hours { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 0 10px; }
+
+/* activity log */
+.activity-wrap { padding: 16px 20px 40px; }
+.activity-list { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); overflow: hidden; }
+.activity-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.activity-row:last-child { border-bottom: 0; }
+.activity-icon { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); color: var(--text-2); flex: 0 0 auto; }
+.activity-icon.is-closed { background: var(--ok-soft, #d9f2e4); color: var(--ok, #2ea36b); }
+.activity-icon.is-comment { background: var(--accent-soft); color: var(--accent); }
+.activity-icon.is-archive { background: var(--surface-3); color: var(--text-3); }
+.activity-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-where { flex: 0 0 auto; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-at { flex: 0 0 auto; width: 118px; text-align: end; }
+
+/* template picker */
+.tpl-row { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; font-size: 12.5px; }
+.tpl-row:hover { background: var(--surface-hover); border-color: var(--accent); }
+
+/* segmented control (shared) */
+.segmented { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); }
+.segmented button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border: 0; border-radius: 4px; background: transparent; color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.segmented button:hover { background: var(--surface-hover); color: var(--text); }
+.segmented button.is-active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.10); }
+[data-theme="dark"] .segmented button.is-active { background: var(--surface-3); }
