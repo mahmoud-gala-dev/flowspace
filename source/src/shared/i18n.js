@@ -5,7 +5,7 @@ export const DICT = {
   app_board: ['Flowboard', 'Flowboard'],
   app_space: ['Flowspace', 'Flowspace'],
   tagline_board: ['بوردات وقوايم وكروت', 'Boards, lists and cards'],
-  tagline_space: ['مساحات ومهام وviews', 'Spaces, tasks and views'],
+  tagline_space: ['مساحات ومهام وعروض', 'Spaces, tasks and views'],
 
   boards: ['البوردات', 'Boards'],
   boards_sub: ['اختار بورد أو ابدأ واحد جديد', 'Pick a board or start a new one'],
