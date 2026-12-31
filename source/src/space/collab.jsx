@@ -213,8 +213,8 @@ export function PlannerView({ doc, update, lang, onOpenTask }) {
   );
 }
 
-/* ---------------------------------------------------------------- ai */
-export function AiView({ doc, lang }) {
+/* ---------------------------------------------------------------- local assistant */
+export function AiView({ doc, lang, prefill, onConsumePrefill }) {
   const L = (ar, en) => (lang === 'ar' ? ar : en);
   const [q, setQ] = useState('');
   const [log, setLog] = useState([]);
@@ -228,32 +228,59 @@ export function AiView({ doc, lang }) {
     const late = open.filter(r => r.task.due && r.task.due < today);
     const dueToday = open.filter(r => r.task.due === today);
     const tracked = rows.reduce((n, r) => n + totalTracked(r.task), 0);
+    const weekStart = new Date(today + 'T00:00:00');
+    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+    const weekTracked = rows.reduce((n, r) => n + (r.task.timeEntries || []).reduce((m, en) => (new Date(en.start) >= weekStart ? m + (en.secs || 0) : m), 0), 0);
     if (/متأخر|late|overdue/.test(t)) {
       return late.length
-        ? L(`عندك ${late.length} مهمة متأخرة:\n`, `You have ${late.length} overdue tasks:\n`) + late.slice(0, 6).map(r => '· ' + r.task.title + ' (' + fmtDate(r.task.due, lang) + ')').join('\n')
+        ? L(`عندك ${late.length} مهمة متأخرة:\n`, `You have ${late.length} overdue tasks:\n`) + late.slice(0, 8).map(r => '· ' + r.task.title + ' (' + fmtDate(r.task.due, lang) + ' · ' + r.list.name + ')').join('\n')
         : L('مفيش مهام متأخرة.', 'No overdue tasks.');
     }
     if (/النهارده|today/.test(t)) {
       return dueToday.length
-        ? L(`مستحق النهارده ${dueToday.length}:\n`, `${dueToday.length} due today:\n`) + dueToday.slice(0, 8).map(r => '· ' + r.task.title).join('\n')
+        ? L(`مستحق النهارده ${dueToday.length}:\n`, `${dueToday.length} due today:\n`) + dueToday.slice(0, 10).map(r => '· ' + r.task.title + ' · ' + r.list.name).join('\n')
         : L('مفيش حاجة مستحقة النهارده.', 'Nothing due today.');
     }
     if (/وقت|ساعات|time|hours/.test(t)) {
-      return L(`إجمالي الوقت المتسجل: ${Math.round(tracked / 60)} دقيقة على ${rows.filter(r => totalTracked(r.task) > 0).length} مهمة.`,
-        `Total tracked: ${Math.round(tracked / 60)} minutes across ${rows.filter(r => totalTracked(r.task) > 0).length} tasks.`);
+      return L(`إجمالي الوقت المتسجل ${Math.round(tracked / 60)} دقيقة، منهم ${Math.round(weekTracked / 60)} دقيقة الأسبوع ده، على ${rows.filter(r => totalTracked(r.task) > 0).length} مهمة.`,
+        `Tracked ${Math.round(tracked / 60)} minutes in total, ${Math.round(weekTracked / 60)} of them this week, across ${rows.filter(r => totalTracked(r.task) > 0).length} tasks.`);
     }
     if (/مساح|space/.test(t)) {
       return (doc.spaces || []).map(sp => {
         const own = rows.filter(r => r.space && r.space.id === sp.id);
-        return '· ' + sp.name + ': ' + own.filter(r => !isClosed(statusOf(r.list, r.task.statusId))).length + L(' مفتوحة', ' open');
+        return '· ' + sp.name + ': ' + own.filter(r => !isClosed(statusOf(r.list, r.task.statusId))).length + L(' مفتوحة', ' open') + ' · ' + own.length + L(' إجمالي', ' total');
       }).join('\n');
+    }
+    if (/مهام فرعية|subtask/.test(t)) {
+      const parents = rows.filter(r => (r.list.tasks || []).some(x => x.parentId === r.task.id));
+      return parents.length
+        ? L('مهام فيها مهام فرعية:\n', 'Tasks with subtasks:\n') + parents.slice(0, 10).map(r => {
+          const kids = (r.list.tasks || []).filter(x => x.parentId === r.task.id);
+          const done = kids.filter(k => isClosed(statusOf(r.list, k.statusId))).length;
+          return '· ' + r.task.title + ' — ' + done + '/' + kids.length;
+        }).join('\n')
+        : L('مفيش مهام فرعية لسه.', 'No subtasks yet.');
+    }
+    if (/اعتمادي|depend/.test(t)) {
+      const withDeps = rows.filter(r => (r.task.deps || []).length);
+      return withDeps.length
+        ? L('مهام لها اعتماديات:\n', 'Tasks with dependencies:\n') + withDeps.slice(0, 10).map(r => '· ' + r.task.title + ' (' + r.task.deps.length + ')').join('\n')
+        : L('مفيش اعتماديات مسجلة.', 'No dependencies recorded.');
     }
     if (/أولوية|priority|مهم/.test(t)) {
       const urgent = open.filter(r => r.task.priority === 'urgent' || r.task.priority === 'high');
-      return urgent.length ? L('الأهم دلوقتي:\n', 'Most important now:\n') + urgent.slice(0, 6).map(r => '· ' + r.task.title).join('\n') : L('مفيش حاجة بأولوية عالية.', 'Nothing high priority.');
+      return urgent.length ? L('الأهم دلوقتي:\n', 'Most important now:\n') + urgent.slice(0, 8).map(r => '· ' + r.task.title + ' · ' + r.list.name).join('\n') : L('مفيش حاجة بأولوية عالية.', 'Nothing high priority.');
     }
-    return L(`عندك ${open.length} مهمة مفتوحة، ${late.length} متأخرة، ${dueToday.length} مستحقة النهارده، و${Math.round(tracked / 60)} دقيقة متسجلة. جرّب تسألني: "المتأخر"، "النهارده"، "الوقت"، "المساحات"، "الأولوية".`,
-      `You have ${open.length} open tasks, ${late.length} overdue, ${dueToday.length} due today and ${Math.round(tracked / 60)} tracked minutes. Try: "overdue", "today", "time", "spaces", "priority".`);
+    if (/اتعمل|انجز|done|completed/.test(t)) {
+      const done = rows.filter(r => r.task.closedAt && String(r.task.closedAt).slice(0, 10) === today);
+      return done.length ? L('خلصت النهارده:\n', 'Completed today:\n') + done.map(r => '· ' + r.task.title).join('\n') : L('لسه مفيش مهام اتقفلت النهارده.', 'Nothing closed today yet.');
+    }
+    const list = open.filter(r => (r.task.title || '').toLowerCase().includes(t) && t.length > 2);
+    if (list.length) {
+      return L('لقيت ', 'Found ') + list.length + L(':\n', ':\n') + list.slice(0, 10).map(r => '· ' + r.task.title + ' · ' + r.space.name + ' › ' + r.list.name + (r.task.due ? ' · ' + fmtDate(r.task.due, lang) : '')).join('\n');
+    }
+    return L(`عندك ${open.length} مهمة مفتوحة، ${late.length} متأخرة، ${dueToday.length} مستحقة النهارده، و${Math.round(tracked / 60)} دقيقة متسجلة. جرّب: "المتأخر"، "النهارده"، "الوقت"، "المساحات"، "الأولوية"، "مهام فرعية"، "اعتماديات"، أو اكتب جزء من اسم مهمة.`,
+      `You have ${open.length} open tasks, ${late.length} overdue, ${dueToday.length} due today and ${Math.round(tracked / 60)} tracked minutes. Try: "overdue", "today", "time", "spaces", "priority", "subtasks", "dependencies", or part of a task name.`);
   };
 
   const ask = (text) => {
@@ -262,16 +289,23 @@ export function AiView({ doc, lang }) {
     setQ('');
   };
 
+  React.useEffect(() => {
+    if (prefill) {
+      ask(prefill);
+      onConsumePrefill && onConsumePrefill();
+    }
+  }, [prefill]);
+
   return (
     <div className="ai-wrap">
       <div className="page-head">
         <div>
-          <div className="page-title">{L('المساعد', 'AI')}</div>
-          <div className="page-sub">{L('مساعد بيجاوب من بيانات التطبيق نفسها — من غير إنترنت ولا حساب.', 'Answers from your own app data — no internet, no account.')}</div>
+          <div className="page-title">{L('المساعد المحلي', 'Local assistant')}</div>
+          <div className="page-sub">{L('بيجاوب من بياناتك على الجهاز بقواعد واضحة — مفيش نموذج ذكاء اصطناعي ومفيش إنترنت، وكل رقم هنا محسوب من مهامك فعلاً.', 'Answers from your own on-device data with plain rules — no AI model, no internet, and every number is computed from your real tasks.')}</div>
         </div>
       </div>
       <div className="ai-prompts">
-        {[L('المتأخر', 'Overdue'), L('النهارده', 'Today'), L('الوقت', 'Time'), L('المساحات', 'Spaces'), L('الأولوية', 'Priority')].map(p => (
+        {[L('المتأخر', 'Overdue'), L('النهارده', 'Today'), L('الوقت', 'Time'), L('المساحات', 'Spaces'), L('الأولوية', 'Priority'), L('مهام فرعية', 'Subtasks'), L('اعتماديات', 'Dependencies'), L('خلصت النهارده', 'Completed today')].map(p => (
           <button key={p} className="ai-prompt" onClick={() => ask(p)}>{p}</button>
         ))}
       </div>

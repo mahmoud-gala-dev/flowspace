@@ -4,84 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, cls, EmptyState, Modal, Progress, Checkbox } from '../shared/ui';
 import { PRIORITIES, allLists, findList, isClosed, newTask, statusOf, fmtClock, RECUR_FREQS, nextOccurrenceISO, totalTracked } from './seed';
 import { uid, todayISO, fmtDate } from '../shared/store';
+import { runRules } from './automation';
 
 const L = (lang, ar, en) => (lang === 'ar' ? ar : en);
 const nowISO = () => new Date().toISOString();
-
-/* ================================================================== DOCS */
-export function DocsView({ doc, update, lang, t }) {
-  const spaces = doc.spaces || [];
-  const [spaceId, setSpaceId] = useState(spaces[0]?.id || '');
-  const [activeId, setActiveId] = useState(null);
-  const allDocs = doc.docs || [];
-  const docs = useMemo(() => allDocs.filter(d => !spaceId || d.spaceId === spaceId), [allDocs, spaceId]);
-  const active = docs.find(d => d.id === activeId) || docs[0] || null;
-
-  const addDoc = () => {
-    const id = uid('doc');
-    update(d => {
-      d.docs = [{
-        id, spaceId: spaceId || (d.spaces[0] || {}).id || null,
-        title: L(lang, 'مستند جديد', 'New doc'), body: '',
-        createdAt: nowISO(), updatedAt: nowISO(),
-      }, ...(d.docs || [])];
-    });
-    setActiveId(id);
-  };
-  const patchDoc = (id, patch) => update(d => {
-    const x = (d.docs || []).find(y => y.id === id);
-    if (x) Object.assign(x, patch, { updatedAt: nowISO() });
-  }, { noHistory: true });
-  const delDoc = (id) => {
-    update(d => { d.docs = (d.docs || []).filter(y => y.id !== id); });
-    setActiveId(null);
-  };
-  const spaceName = (id) => (spaces.find(s => s.id === id) || {}).name || L(lang, 'بدون مساحة', 'No space');
-
-  return (
-    <div className="docs-wrap">
-      <aside className="docs-side">
-        <div className="docs-side-head">
-          <select className="select input-sm" value={spaceId} onChange={e => { setSpaceId(e.target.value); setActiveId(null); }}>
-            <option value="">{L(lang, 'كل المساحات', 'All spaces')}</option>
-            {spaces.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-          <button className="btn btn-primary btn-sm" onClick={addDoc}><Icon name="plus" size={14} />{t('new_doc')}</button>
-        </div>
-        <div className="docs-list">
-          {docs.length === 0 && <div className="small muted" style={{ padding: '10px 6px' }}>{t('no_docs')}</div>}
-          {docs.map(d => (
-            <button key={d.id} className={cls('docs-item', active && active.id === d.id && 'is-active')} onClick={() => setActiveId(d.id)}>
-              <Icon name="file" size={15} />
-              <span className="grow truncate">{d.title || '—'}</span>
-              <span className="tiny muted hide-sm">{fmtDate((d.updatedAt || '').slice(0, 10), lang)}</span>
-            </button>
-          ))}
-        </div>
-      </aside>
-      <section className="doc-editor">
-        {!active ? (
-          <EmptyState icon="file" title={t('no_docs')} sub={t('no_docs_sub')}
-            action={<button className="btn btn-primary" onClick={addDoc}><Icon name="plus" size={15} />{t('new_doc')}</button>} />
-        ) : (
-          <>
-            <div className="doc-toolbar">
-              <input className="doc-title-input" value={active.title} placeholder={t('doc_title')}
-                onChange={e => patchDoc(active.id, { title: e.target.value })} />
-              <span className="tiny muted hide-sm">{spaceName(active.spaceId)}</span>
-              <button className="icon-btn" title={t('delete')} onClick={() => delDoc(active.id)}><Icon name="trash" size={16} /></button>
-            </div>
-            <div className="tiny muted doc-meta">
-              {L(lang, 'آخر تعديل', 'Updated')} · {new Date(active.updatedAt || Date.now()).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
-            </div>
-            <textarea className="doc-body" value={active.body} placeholder={t('doc_body_ph')}
-              onChange={e => patchDoc(active.id, { body: e.target.value })} />
-          </>
-        )}
-      </section>
-    </div>
-  );
-}
 
 /* ================================================================== GOALS */
 export function periodStart(period) {
@@ -318,7 +244,9 @@ export function FormsView({ doc, update, lang, t, toast }) {
         tags: [active.name],
         source: { formId: active.id, formName: active.name },
       });
+      task.statusLog = [{ statusId: task.statusId, at: task.createdAt }];
       e.list.tasks.unshift(task);
+      runRules(d, { type: 'form', taskId: task.id, listId: active.listId }, { lang });
       const f = (d.forms || []).find(x => x.id === active.id);
       if (f) f.submissions = [{ id: uid('sub'), at: nowISO(), answers: { ...answers }, taskId: task.id, title }, ...(f.submissions || [])];
     });

@@ -82,7 +82,7 @@ function Section({ icon, title, meta, hint, children, sec }) {
   );
 }
 
-export default function TaskPanel({ task, list, space, folder, allLists, t, lang, onClose, onPatch, onDelete, onOpenList, onMoveToList, onOpenTask, onDuplicate, onArchive }) {
+export default function TaskPanel({ task, list, space, folder, allLists, t, lang, onClose, onPatch, onDelete, onOpenList, onMoveToList, onOpenTask, onDuplicate, onArchive, subtasks, onAddSubtask, onPatchTask, onAsk, onAutomate, onShare }) {
   const [tagText, setTagText] = useState('');
   const [subText, setSubText] = useState('');
   const [commentText, setCommentText] = useState('');
@@ -138,8 +138,8 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
     onPatch({ timeEntries: [...(task.timeEntries || []), { id: uid('te'), start: new Date().toISOString(), end: new Date().toISOString(), secs: Math.round(m * 60), manual: true }] });
     setManualMin('');
   };
-  const doneSubs = (task.subtasks || []).filter(s => s.done).length;
-  const pct = (task.subtasks || []).length ? Math.round((doneSubs / task.subtasks.length) * 100) : 0;
+  const kids = subtasks || [];
+  const kidsDone = kids.filter(k => isClosed(statusOf(list, k.statusId))).length;
   const doneChecks = (task.checklist || []).filter(x => x.done).length;
 
   const allLabels = Array.from(new Set([
@@ -157,7 +157,6 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
     setEditingLabel(null);
   };
   const addTag = () => { const v = tagText.trim(); if (!v) return; if (!(task.tags || []).includes(v)) onPatch({ tags: [...(task.tags || []), v] }); setTagText(''); };
-  const addSub = () => { const v = subText.trim(); if (!v) return; onPatch({ subtasks: [...(task.subtasks || []), { id: uid('s'), title: v, done: false }] }); setSubText(''); };
   const addComment = () => { const v = commentText.trim(); if (!v) return; onPatch({ comments: [{ id: uid('cm'), text: v, at: new Date().toISOString() }, ...(task.comments || [])] }); setCommentText(''); };
   const addCheck = () => {
     const v = checkText.trim();
@@ -185,9 +184,9 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
           </div>
           <div className="topbar-spacer" />
           <div className="pf-actions">
-            <button className="pf-act" onClick={() => onPatch({ watch: !task.watch })}><Icon name="sparkle" size={14} />{L('اسأل', 'Ask')}</button>
-            <button className="pf-act" onClick={() => { navigator.clipboard && navigator.clipboard.writeText(location.href + '#' + task.id); }}><Icon name="repeat" size={14} />{L('أتمتة', 'Automate')}</button>
-            <button className="pf-act" onClick={() => { const url = location.href.split('#')[0] + '#' + task.id; navigator.clipboard && navigator.clipboard.writeText(url); }}><Icon name="link" size={14} />{L('مشاركة', 'Share')}</button>
+            <button className="pf-act" onClick={() => onAsk && onAsk(task)} title={L('يفتح المساعد المحلي على بياناتك', 'Opens the local assistant over your data')}><Icon name="sparkle" size={14} />{L('اسأل بياناتي', 'Ask my data')}</button>
+            <button className="pf-act" onClick={() => onAutomate && onAutomate(task)} title={L('قواعد الأتمتة', 'Automation rules')}><Icon name="repeat" size={14} />{L('أتمتة', 'Automate')}</button>
+            <button className="pf-act" onClick={() => onShare && onShare(task)} title={L('لينك المهمة ونسخها', 'Task link and copies')}><Icon name="link" size={14} />{L('مشاركة', 'Share')}</button>
             <button className={cls('icon-btn', menuOpen && 'is-on')} title={L('المزيد', 'More')} onClick={() => setMenuOpen(v => !v)}><Icon name="dots" size={16} /></button>
             <button className={cls('icon-btn', task.favorite && 'is-on')} title={L('مفضلة', 'Favorite')} onClick={() => onPatch({ favorite: !task.favorite })}><Icon name="star" size={15} /></button>
             <button className="icon-btn" title={L('قفل', 'Lock')} onClick={() => onPatch({ locked: !task.locked })}><Icon name={task.locked ? 'archive' : 'file'} size={15} /></button>
@@ -228,20 +227,16 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
               onChange={e => onPatch({ title: e.target.value }, { noHistory: true })} />
           </div>
 
-          <div className="pf-brain">
-            <Icon name="sparkle" size={15} />
-            <input className="pf-brain-input" placeholder={L('اسأل Brain عن المهمة دي، أو اطلب منه يكتب الوصف…', 'Ask Brain about this task, or have it write the description…')}
-              onKeyDown={e => {
-                if (e.key !== 'Enter') return;
-                const q = e.target.value.trim(); if (!q) return;
-                const answer = L(
-                  `المهمة «${task.title}» في حالة ${(st.name[lang] || st.name.ar)}. ${task.subtasks?.length ? `فيها ${doneSubs} من ${task.subtasks.length} مهام فرعية خلصت.` : 'مفيش مهام فرعية.'} ${task.due ? `الاستحقاق ${fmtDay(task.due, lang)}.` : 'مفيش تاريخ استحقاق.'}`,
-                  `"${task.title}" is ${st.name.en || st.name.ar}. ${task.subtasks?.length ? `${doneSubs} of ${task.subtasks.length} subtasks done.` : 'No subtasks.'} ${task.due ? `Due ${fmtDay(task.due, lang)}.` : 'No due date.'}`
-                );
-                onPatch({ desc: (task.desc ? task.desc + '\n' : '') + `**${q}** — ${answer}` });
-                e.target.value = '';
-              }} />
-            <span className="pf-brain-hint">{L('إنتر يكتب النتيجة في الوصف', 'Enter writes the answer into the description')}</span>
+          <div className="pf-summary">
+            <Icon name="sparkle" size={14} />
+            <span className="small">{L('ملخص المهمة', 'Task summary')}:</span>
+            <span className="small muted">
+              {L('الحالة', 'Status')} {st.name[lang] || st.name.ar}
+              {' · '}{L('المهام الفرعية', 'subtasks')} {kidsDone}/{kids.length}
+              {' · '}{L('الوقت المسجّل', 'tracked')} {fmtClock(tracked)}
+              {task.due ? ' · ' + L('الاستحقاق', 'due') + ' ' + fmtDay(task.due, lang) : ' · ' + L('من غير استحقاق', 'no due date')}
+              {(task.deps || []).length ? ' · ' + (task.deps || []).length + L(' اعتمادية', ' dependencies') : ''}
+            </span>
           </div>
 
           <Section icon="list" title={L('أساسي', 'Basics')} sec="basics">
@@ -449,23 +444,36 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
               <div className="pf-sub-head">
                 <Icon name="subtask" size={14} />
                 <h4>{t('subtasks')}</h4>
-                {(task.subtasks || []).length > 0 ? <span className="pf-count">{doneSubs}/{(task.subtasks || []).length}</span> : null}
+                {kids.length > 0 ? <span className="pf-count">{kidsDone}/{kids.length}</span> : null}
               </div>
-              <p className="pf-section-hint">{L('خطوات صغيرة جوه المهمة، كل واحدة تتعلّم لوحدها.', 'Small steps inside the task, each checked on its own.')}</p>
-              {(task.subtasks || []).length > 0 ? <div className="pf-progress"><Progress value={pct} /></div> : null}
+              <p className="pf-section-hint">{L('كل مهمة فرعية مهمة كاملة: ليها حالتها وتاريخها ووقتها وتعليقاتها. لما كلهم يخلصوا الأب بيخلص لوحده.', 'Each subtask is a full task with its own status, dates, time and comments. When they are all done the parent closes itself.')}</p>
+              {kids.length > 0 ? <div className="pf-progress"><Progress value={kids.length ? Math.round(kidsDone * 100 / kids.length) : 0} /></div> : null}
               <div className="pf-rows">
-                {(task.subtasks || []).map(sub => (
-                  <div key={sub.id} className={cls('pf-row', sub.done && 'is-done')}>
-                    <Checkbox checked={sub.done} onChange={(v) => onPatch({ subtasks: task.subtasks.map(x => x.id === sub.id ? { ...x, done: v } : x) })} />
-                    <span className="pf-row-text">{sub.title}</span>
-                    <button className="pf-row-x" title={L('حذف', 'Delete')} onClick={() => onPatch({ subtasks: task.subtasks.filter(x => x.id !== sub.id) })}><Icon name="x" size={12} /></button>
-                  </div>
-                ))}
+                {kids.map(kid => {
+                  const kst = statusOf(list, kid.statusId);
+                  const kdone = isClosed(kst);
+                  return (
+                    <div key={kid.id} className={cls('pf-row pf-kid', kdone && 'is-done')}>
+                      <Checkbox checked={kdone} onChange={(v) => {
+                        const target = v
+                          ? (list.statuses.find(x => x.group === 'closed') || list.statuses[list.statuses.length - 1])
+                          : (list.statuses.find(x => x.group === 'notstarted') || list.statuses[0]);
+                        onPatchTask && onPatchTask(kid.id, { statusId: target.id });
+                      }} />
+                      <span className="pf-row-text pf-link" onClick={() => onOpenTask && onOpenTask(kid.id, list.id)}>{kid.title || '—'}</span>
+                      <span className="status-pill pf-kid-pill" style={{ background: kst.color }}><span className="dot" />{kst.name[lang] || kst.name.ar}</span>
+                      {kid.due ? <span className="pf-row-chip">{fmtDay(kid.due, lang)}</span> : null}
+                      {totalTracked(kid) > 0 ? <span className="pf-row-chip">{fmtClock(totalTracked(kid))}</span> : null}
+                      <button className="pf-row-x" title={L('احذف', 'Delete')} onClick={() => onPatchTask && onPatchTask(kid.id, { __remove: true })}><Icon name="x" size={12} /></button>
+                    </div>
+                  );
+                })}
               </div>
               <div className="pf-addrow">
-                <input className="input" value={subText} placeholder={t('subtask_ph')}
-                  onChange={e => setSubText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSub(); } }} />
-                <button className="btn" onClick={addSub}><Icon name="plus" size={14} />{t('add')}</button>
+                <input className="input" value={subText} placeholder={L('مهمة فرعية جديدة واضغط إنتر…', 'New subtask, press Enter…')}
+                  onChange={e => setSubText(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); const v = subText.trim(); if (!v) return; onAddSubtask && onAddSubtask(v); setSubText(''); } }} />
+                <button className="btn" onClick={() => { const v = subText.trim(); if (!v) return; onAddSubtask && onAddSubtask(v); setSubText(''); }}><Icon name="plus" size={14} />{t('add')}</button>
               </div>
             </div>
 
@@ -643,7 +651,7 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
           </Section>
 
           <div className="pf-stack">
-            {[['columns', L('إضافة حقول', 'Add fields'), 'fields'], ['subtask', L('إضافة مهمة فرعية', 'Add subtask'), 'subtasks'], ['link', L('ربط عناصر أو اعتماديات', 'Relate items or add dependencies'), 'deps'], ['check', L('إنشاء قائمة تحقق', 'Create checklist'), 'checklist'], ['upload', L('إرفاق ملف', 'Attach file'), 'attach']].map(([icon, label, sec]) => (
+            {[['columns', L('إضافة حقول', 'Add fields'), 'fields'], ['subtask', L('إضافة مهمة فرعية', 'Add subtask'), 'fields'], ['link', L('ربط عناصر أو اعتماديات', 'Relate items or add dependencies'), 'deps'], ['check', L('إنشاء قائمة تحقق', 'Create checklist'), 'checklist'], ['upload', L('إرفاق ملف', 'Attach file'), 'attach']].map(([icon, label, sec]) => (
               <button key={sec} className="pf-stack-btn" onClick={() => { const el = document.querySelector('[data-sec="' + sec + '"]'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('is-flash'); setTimeout(() => el.classList.remove('is-flash'), 900); } }}>
                 <Icon name={icon} size={15} />{label}
               </button>

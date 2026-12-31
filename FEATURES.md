@@ -87,3 +87,18 @@ title, long text → description, date → due date, priority → priority, othe
 description) and is recorded under the form with a timestamp. Required fields are validated before a
 submission is accepted.
 
+
+## Added 31 Dec 2026 (second pass) — the ten gaps
+
+| # | Gap | What it does now |
+| --- | --- | --- |
+| 1 | Sync & backup | Automatic snapshots into a second IndexedDB database (`flowspace-backups`, last 20 kept) with one-click restore, a scheduled JSON export, and optional cross-device sync through a private GitHub Gist (token in Settings, "test connection", conflict rule: newest wins and a local snapshot is saved before any merge). The existing store is untouched. |
+| 2 | Deeper automations | Triggers (task added / updated / moved / status changed / due date reached / comment added / form submitted), conditions (priority, label, status, list), several actions per rule (priority, status, due, start, label, move, comment, subtask, estimate, notify), a rule editor with enable/disable/edit/delete, and a run log. Old one-line rules keep working. |
+| 3 | Interactive Gantt | Drag bars to move start and due together, dependency arrows drawn as SVG, baselines (save/clear, faint bar underneath), and a simple critical path (longest dependency chain, outlined in red). A separate read-only Timeline view covers every list. |
+| 4 | Real subtasks | A subtask is a full task: own status, dates, time, comments, custom fields. Children roll up into the parent (parent closes when all children close, reopens when one reopens), and dependencies reschedule the affected tasks automatically when dates move. Legacy `subtasks` rows migrate on first load. |
+| 5 | Time reports | Weekly timesheet per task and per day with day totals, CSV export, and time in status (per task, from the status log, with a breakdown bar) plus a second CSV. |
+| 6 | Customisable dashboard | Pick your cards (numbers, per-list bars, task list with its own filter, tracked-time chart, status split, space split), reorder/remove them, filter the whole board (space, priority, label) and save dashboards by name. |
+| 7 | Docs / wiki | Block editor: headings, paragraphs, bullets, checklists, quotes, dividers, images (URL or upload), tables (add rows/columns), embeds (YouTube/Vimeo/any page) and internal page links, plus per-page comments and backlinks. Old plain-text docs convert to blocks on load. |
+| 8 | All tasks | One view over every task in every space with search, space/list/status/priority/label/due filters, grouping (space, list, status, priority, date, label) and saved views of its own. |
+| 9 | Two-way calendar + email | Publish a subscription feed: the ICS is pushed to the same Gist and you get a raw URL for Google Calendar ("From URL") / Apple Calendar; import .ics or a Google export (each event becomes a task); download .ics any time. Email to task works with no server by pasting a message or uploading a .eml; a real mailbox address needs a tiny Cloudflare Email Routing + Worker endpoint, explained in the panel. |
+| 10 | Cosmetic buttons | Ask / Automate / Share / Sync Up now do real work (ask my data → the local assistant over your own data; automate → the rules editor; share → copy link / Markdown / list JSON; sync & backup → the backup panel). The canned "Brain" answers and the "AI" label are gone: it is the **local assistant** that answers from your data with plain rules, and every number in it is computed from your tasks. |

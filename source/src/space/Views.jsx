@@ -406,7 +406,7 @@ function TaskRow({ task, list, t, lang, menu, hideStatus, onOpen, onPatch, onBeg
   const closed = isClosed(st);
   const overdue = taskDueState(task, list) === 'overdue';
   return (
-    <div className={cls('task-row', closed && 'is-done')} data-item={task.id}
+    <div className={cls('task-row', closed && 'is-done', task.parentId && 'is-sub')} data-item={task.id}
       onPointerDown={(e) => { if (e.target.closest('button,input')) return; onBeginDrag?.(e); }}
       onClick={() => onOpen(task)}
       onContextMenu={(e) => menu?.open(e, [
@@ -419,6 +419,7 @@ function TaskRow({ task, list, t, lang, menu, hideStatus, onOpen, onPatch, onBeg
       <div className="task-name">
         <span className="truncate">{task.title || '—'}</span>
         {task.recurrence ? <span className="ico muted" title={t('repeats')}><Icon name="repeat" size={13} /></span> : null}
+        {task.parentId ? <span className="ico muted" title={t('subtasks')}><Icon name="subtask" size={12} /></span> : null}
         {totalTracked(task) > 0 ? <span className="ico muted"><Icon name="clock" size={13} />{fmtClock(totalTracked(task))}</span> : null}
       </div>
       {!hideStatus && (

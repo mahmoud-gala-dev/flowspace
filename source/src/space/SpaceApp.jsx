@@ -7,9 +7,18 @@ import {
 } from '../shared/ui';
 import { useDnd } from '../shared/dnd';
 import { seedSpace, findList, allLists, newTask, newList, statusOf, isClosed, taskDueState, SPACE_COLORS, STATUS_COLORS, PRIORITIES, GROUP_ORDER, spawnNextOccurrence } from './seed';
-import { DocsView, GoalsView, FormsView } from './productivity';
-import { ListView, BoardView, CalendarView, GanttView } from './Views';
-import { AutomationsModal, TableView, FieldsEditor, NotifPanel, Dashboard, ArchiveView, InboxView, ActivityView, TemplatePicker, FieldsDrawer, askNotifyPermission } from './extras';
+import { GoalsView, FormsView } from './productivity';
+import { DocsView, migrateDocs } from './wiki';
+import { ListView, BoardView, CalendarView } from './Views';
+import { GanttView, TimelineView } from './gantt';
+import { DashboardView } from './dashboard';
+import { AllTasksView } from './alltasks';
+import { TimesheetView } from './timesheet';
+import { BackupModal, saveSnapshot, getToken, gistPull, gistPush } from './backup';
+import { IntegrationsModal, ShareModal } from './calemail';
+import { AutomationsModal, runRules, runDueRules } from './automation';
+import { migrateSubtasks, addSubtask, syncParentStatus, shiftDependents, seedDependentDates, childIds, findTaskEverywhere, daysBetween } from './tasks';
+import { TableView, NotifPanel, ArchiveView, InboxView, ActivityView, TemplatePicker, FieldsDrawer, askNotifyPermission } from './extras';
 import { CU_THEMES, CU_LOCATION_COLORS, SPACE_ICONS, DEFAULT_THEME, applyTheme, resolveAppearance, themeName } from './themes';
 import TaskPanel from './TaskPanel';
 import QuickCreate from './QuickCreate';
@@ -61,10 +70,9 @@ export default function SpaceApp() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [themesOpen, setThemesOpen] = useState(false);
   const [integOpen, setIntegOpen] = useState(false);
-  const [ghUser, setGhUser] = useState('');
-  const [ghRepos, setGhRepos] = useState([]);
-  const [ghState, setGhState] = useState('');
-  const [icsLink, setIcsLink] = useState('');
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [assistantQ, setAssistantQ] = useState('');
   const [quickOpen, setQuickOpen] = useState(false);
   const [spaceDialog, setSpaceDialog] = useState(null);   // space id whose colour & icon is open
   const [themeColor, setThemeColor] = useState(() => localStorage.getItem('cu-theme-color') || DEFAULT_THEME);
@@ -76,6 +84,70 @@ export default function SpaceApp() {
   const menu = useMenu();
 
   useEffect(() => { localStorage.setItem('cu-view', view); }, [view]);
+
+  /* one-time migrations: legacy subtask rows become real tasks, plain doc bodies become blocks */
+  useEffect(() => {
+    if (!doc) return;
+    const legacyKids = (doc.spaces || []).some(sp => [...(sp.lists || []), ...(sp.folders || []).flatMap(f => f.lists || [])].some(l => (l.tasks || []).some(x => Array.isArray(x.subtasks) && x.subtasks.length)));
+    const legacyDocs = (doc.docs || []).some(x => !Array.isArray(x.blocks));
+    if (!legacyKids && !legacyDocs) return;
+    update(d => { migrateSubtasks(d); migrateDocs(d); }, { noHistory: true });
+  }, [doc]);
+
+  /* automatic snapshots + optional gist sync + due-date automations */
+  const lastSnap = useRef(0);
+  useEffect(() => {
+    if (!doc) return;
+    const auto = (doc.settings && doc.settings.autoBackup) || { enabled: true, minutes: 15 };
+    if (auto.enabled === false) return;
+    const every = Math.max(1, Number(auto.minutes) || 15) * 60000;
+    const now = Date.now();
+    if (now - lastSnap.current < every) return;
+    lastSnap.current = now;
+    saveSnapshot(doc, 'auto');
+  }, [doc]);
+
+  useEffect(() => {
+    if (!doc) return;
+    const tick = () => {
+      update(d => {
+        const fired = runDueRules(d, lang);
+        if (fired.length) {
+          d.notifs = [{ id: 'n-' + Math.random().toString(36).slice(2, 9), text: (lang === 'ar' ? 'أتمتة الاستحقاق اشتغلت على ' : 'Due-date automation ran on ') + fired.length + (lang === 'ar' ? ' مهمة' : ' tasks'), at: new Date().toISOString(), read: false }, ...(d.notifs || [])].slice(0, 60);
+        }
+      }, { noHistory: true });
+    };
+    const iv = setInterval(tick, 60000);
+    tick();
+    return () => clearInterval(iv);
+  }, [doc && doc.automations, lang]);
+
+  useEffect(() => {
+    if (!doc || !(doc.settings && doc.settings.gistAuto)) return;
+    const token = getToken();
+    const gistId = doc.settings.gistId;
+    if (!token || !gistId) return;
+    let alive = true;
+    const run = async () => {
+      try {
+        const remote = await gistPull(token, gistId);
+        if (!alive) return;
+        const localAt = new Date(doc.updatedAt || 0).getTime();
+        const remoteAt = new Date(remote.savedAt || 0).getTime();
+        if (remoteAt > localAt + 2000) {
+          await saveSnapshot(doc, 'before-auto-merge');
+          replace(remote.doc);
+          toasts.push(lang === 'ar' ? 'اتزامنت من الـGist' : 'Synced from the Gist');
+        } else if (localAt > remoteAt + 2000) {
+          await saveSnapshot(doc, 'before-auto-push');
+          await gistPush(token, gistId, doc);
+          update(d => { d.settings = { ...(d.settings || {}), lastSyncAt: new Date().toISOString() }; }, { noHistory: true });
+        }
+      } catch (e) { /* offline or token issue — the manual button reports it */ }
+    };
+    const iv = setInterval(run, 5 * 60000);
+    return () => { alive = false; clearInterval(iv); };
+  }, [doc && doc.settings && doc.settings.gistAuto, doc && doc.settings && doc.settings.gistId]);
 
   /* ClickUp's Light / Dark / Auto setting plus its ten workspace theme colours. */
   useEffect(() => {
@@ -144,44 +216,62 @@ export default function SpaceApp() {
   /* ---------------- ops ---------------- */
   const nextKey = (d) => { d.counter = (d.counter || 0) + 1; return 'CU-' + d.counter; };
 
-  const addTask = (listId, title, statusId) => {
+  const addTask = (listId, title, statusId, extra) => {
     if (!title || !title.trim()) return null;
     const e0 = findList(doc, listId);
     if (!e0) return null;
-    const task = newTask(title.trim(), statusId || e0.list.statuses[0].id, 'CU-' + ((doc.counter || 0) + 1));
+    const task = newTask(title.trim(), statusId || e0.list.statuses[0].id, 'CU-' + ((doc.counter || 0) + 1), extra || {});
+    task.statusLog = [{ statusId: task.statusId, at: task.createdAt }];
     update(d => {
       const e = findList(d, listId);
       if (!e) return;
       d.counter = (d.counter || 0) + 1;
       e.list.tasks.unshift({ ...task });
+      runRules(d, { type: 'added', taskId: task.id, listId }, { lang });
     });
     return task;
   };
-  const patchTask = (taskId, patch, opts) => update(d => {
-    const e = (list && findList(d, list.id)) || null;
-    let task = e ? e.list.tasks.find(x => x.id === taskId) : null;
-    let ownerListId = e ? e.list.id : null;
-    if (!task) {
-      for (const it of allLists(d)) {
-        const found = it.list.tasks.find(x => x.id === taskId);
-        if (found) { task = found; ownerListId = it.list.id; break; }
-      }
+  const patchTask = (taskId, patch, opts = {}) => update(d => {
+    const found = findTaskEverywhere(d, taskId);
+    if (!found) return;
+    if (patch.__remove) {
+      found.list.tasks = (found.list.tasks || []).filter(x => x.id !== taskId && x.parentId !== taskId);
+      if (found.task.parentId) syncParentStatus(d, found.list.id, found.task.parentId);
+      return;
     }
-    if (!task) return;
+    const ownerList = found.list;
+    const task = found.task;
+    const prevStatus = task.statusId;
+    const prevDue = task.due;
+    const prevComments = (task.comments || []).length;
+    const wasClosed = !!task.closedAt;
     Object.assign(task, patch, { updatedAt: new Date().toISOString() });
-    if (patch.statusId) {
-      const st = statusOf(findList(d, ownerListId).list, patch.statusId);
+    if (patch.statusId && patch.statusId !== prevStatus) {
+      const st = statusOf(ownerList, patch.statusId);
       const closedNow = isClosed(st);
-      const wasClosed = !!task.closedAt;
       if (closedNow) { if (!task.closedAt) task.closedAt = new Date().toISOString(); }
       else task.closedAt = null;
-      runAutomations(d, task, patch.statusId, ownerListId);
+      task.statusLog = [...(task.statusLog || []), { statusId: patch.statusId, at: new Date().toISOString() }];
+      runRules(d, { type: 'status', taskId, listId: ownerList.id, statusId: patch.statusId }, { lang });
       /* ClickUp behaviour: finishing a repeating task drops the next occurrence into the same list. */
       if (closedNow && !wasClosed && task.recurrence) {
-        const next = spawnNextOccurrence(d, ownerListId, task);
+        const next = spawnNextOccurrence(d, ownerList.id, task);
         if (next) pushNotif(d, (lang === 'ar' ? 'اتعملت النسخة الجديدة من «' : 'Next occurrence created for «') + task.title + '» · ' + (next.due || ''));
       }
+      /* a dependent with no dates gets scheduled after this one, and a parent follows its subtasks */
+      seedDependentDates(d, taskId);
+      if (task.parentId) syncParentStatus(d, ownerList.id, task.parentId);
     }
+    if (patch.due !== undefined && patch.due !== prevDue) {
+      const delta = opts.deltaDays !== undefined ? Number(opts.deltaDays) : daysBetween(prevDue, patch.due);
+      if (delta) {
+        const moved = shiftDependents(d, taskId, delta);
+        if (moved) pushNotif(d, (lang === 'ar' ? 'اتعادت جدولة ' : 'Rescheduled ') + moved + (lang === 'ar' ? ' مهمة معتمدة على «' : ' dependent task(s) on «') + task.title + '»');
+      }
+    }
+    if (patch.comments && patch.comments.length > prevComments) runRules(d, { type: 'comment', taskId, listId: ownerList.id }, { lang });
+    if (opts.noHistory !== true) runRules(d, { type: 'updated', taskId, listId: ownerList.id }, { lang });
+    if (patch.parentId) syncParentStatus(d, ownerList.id, patch.parentId);
   }, opts);
 
   const pushNotif = (d, text) => {
@@ -189,22 +279,8 @@ export default function SpaceApp() {
   };
 
   const runAutomations = (d, task, statusId, listId) => {
-    const rules = (d.automations || []).filter(r => r.when && r.when.status === statusId);
-    rules.forEach(r => {
-      const v = r.then || {};
-      if (v.kind === 'priority') task.priority = v.value;
-      else if (v.kind === 'due') { const dt = new Date(); dt.setDate(dt.getDate() + Number(v.value || 0)); task.due = dt.toISOString().slice(0, 10); }
-      else if (v.kind === 'tag' && v.value) task.tags = [...new Set([...(task.tags || []), v.value])];
-      else if (v.kind === 'move' && v.value) {
-        const from = findList(d, listId || (list && list.id)); const to = findList(d, v.value);
-        if (from && to && to.list.id !== from.list.id) {
-          from.list.tasks = from.list.tasks.filter(x => x.id !== task.id);
-          to.list.tasks.unshift(task);
-          pushNotif(d, (lang === 'ar' ? 'اتنقلت «' : 'Moved «') + task.title + (lang === 'ar' ? '» بالأتمتة' : '» by automation'));
-        }
-      }
-      else if (v.kind === 'notify') pushNotif(d, (v.value || (lang === 'ar' ? 'قاعدة اشتغلت' : 'Rule fired')) + ' — ' + task.title);
-    });
+    /* kept for older callers; the engine lives in automation.jsx now */
+    runRules(d, { type: 'status', taskId: task.id, listId, statusId }, { lang });
   };
   const deleteTask = async (task) => {
     const ok = await confirm.ask({ title: t('confirm_delete_task'), body: task.title, confirmText: t('yes_delete'), cancelText: t('cancel') });
@@ -444,21 +520,6 @@ export default function SpaceApp() {
 
   const openFromHome = (row) => { setSel({ type: 'list', listId: row.list.id }); setOpenTaskId(row.task.id); };
 
-  const loadGh = async () => {
-    const u = (ghUser || '').trim();
-    if (!u) { setGhState(lang === 'ar' ? 'اكتب اسم مستخدم الأول' : 'Type a username first'); return; }
-    setGhState('loading'); setGhRepos([]);
-    try {
-      const r = await fetch('https://api.github.com/users/' + encodeURIComponent(u) + '/repos?per_page=8&sort=updated');
-      if (!r.ok) { setGhState(lang === 'ar' ? 'مش لاقي المستخدم ده' : 'User not found'); return; }
-      const arr = await r.json();
-      setGhRepos(arr.map(x => ({ name: x.full_name, stars: x.stargazers_count, issues: x.open_issues_count, url: x.html_url })));
-      setGhState(arr.length ? '' : (lang === 'ar' ? 'مفيش ريبوهات عامة' : 'No public repos'));
-    } catch (e) {
-      setGhState(lang === 'ar' ? 'مش عارف أوصل لـGitHub' : 'Could not reach GitHub');
-    }
-  };
-
   return (
     <I18nProvider lang={lang} setLang={setLang} t={t}>
       <div className="app">
@@ -522,6 +583,9 @@ export default function SpaceApp() {
               <Icon name="inbox" />{lang === 'ar' ? 'صندوق الوارد' : 'Inbox'}
               {(doc.notifs || []).filter(n => !n.read).length > 0 && <span className="count">{(doc.notifs || []).filter(n => !n.read).length}</span>}
             </button>
+            <button className={cls('rail-item', sel.type === 'alltasks' && 'is-active')} onClick={() => { setSel({ type: 'alltasks', listId: null }); setRailOpen(false); }}>
+              <Icon name="layers" />{lang === 'ar' ? 'كل المهام' : 'All tasks'}
+            </button>
             <button className="rail-item" onClick={() => setPaletteOpen(true)}>
               <Icon name="search" />{t('search')}
               <span className="count"><span className="kbd">Ctrl K</span></span>
@@ -537,7 +601,7 @@ export default function SpaceApp() {
             </div>
             <div className="rail-group">
               <div className="rail-label"><span>{lang === 'ar' ? 'تخطيط' : 'Planning'}</span></div>
-              {[['planner', lang === 'ar' ? 'خطة الأسبوع' : 'Planner', 'calendar'], ['ai', lang === 'ar' ? 'المساعد' : 'AI', 'sparkle'], ['team', lang === 'ar' ? 'الفريق' : 'Teams', 'users']].map(([id, label, icon]) => (
+              {[['planner', lang === 'ar' ? 'خطة الأسبوع' : 'Planner', 'calendar'], ['timeline', lang === 'ar' ? 'تايم لاين' : 'Timeline', 'arrowDown'], ['timesheet', lang === 'ar' ? 'تقرير الوقت' : 'Time report', 'clock'], ['ai', lang === 'ar' ? 'المساعد المحلي' : 'Local assistant', 'sparkle'], ['team', lang === 'ar' ? 'الفريق' : 'Teams', 'users']].map(([id, label, icon]) => (
                 <button key={id} className={cls('rail-item', sel.type === id && 'is-active')} onClick={() => { setSel({ type: id, listId: null }); setRailOpen(false); }}>
                   <Icon name={icon} />{label}
                 </button>
@@ -690,10 +754,10 @@ export default function SpaceApp() {
                 </div>
                 <div className="grow" />
                 <div className="space-head-actions">
-                  <button className="sh-btn" onClick={() => setIntegOpen(true)}><Icon name="repeat" size={14} />{lang === 'ar' ? 'مزامنة' : 'Sync Up'}<Icon name="chevron" size={12} /></button>
+                  <button className="sh-btn" onClick={() => setBackupOpen(true)}><Icon name="repeat" size={14} />{lang === 'ar' ? 'مزامنة ونسخ' : 'Sync & backup'}<Icon name="chevron" size={12} /></button>
                   <button className="sh-btn" onClick={() => setAutoOpen(true)}><Icon name="sparkle" size={14} />{lang === 'ar' ? 'أتمتة' : 'Automate'}</button>
-                  <button className="sh-btn" onClick={() => setPaletteOpen(true)}><Icon name="search" size={14} />{lang === 'ar' ? 'اسأل' : 'Ask'}</button>
-                  <button className="sh-btn" onClick={() => toasts.push(lang === 'ar' ? 'اللينك: mahmoud-gala-dev.github.io/flowspace' : 'Link: mahmoud-gala-dev.github.io/flowspace')}><Icon name="link" size={14} />{lang === 'ar' ? 'مشاركة' : 'Share'}</button>
+                  <button className="sh-btn" onClick={() => { setAssistantQ(lang === 'ar' ? 'المتأخر' : 'Overdue'); setSel({ type: 'ai', listId: null }); }}><Icon name="search" size={14} />{lang === 'ar' ? 'اسأل بياناتي' : 'Ask my data'}</button>
+                  <button className="sh-btn" onClick={() => setShareOpen(true)}><Icon name="link" size={14} />{lang === 'ar' ? 'مشاركة' : 'Share'}</button>
                   <button className="sh-btn" onClick={() => setThemesOpen(true)}>{lang === 'ar' ? 'إدارة' : 'Manage'}</button>
                 </div>
               </div>
@@ -787,12 +851,15 @@ export default function SpaceApp() {
                   onOpen={(task) => setOpenTaskId(task.id)}
                   onPatch={(task, patch) => patchTask(task.id, patch)}
                   onAdd={(title, statusId) => addTask(list.id, title || (lang === 'ar' ? 'مهمة جديدة' : 'New task'), statusId)} />}
-                {view === 'dash' && <Dashboard doc={doc} lang={lang} t={t} onOpenList={(id) => { setSel({ type: 'list', listId: id }); setView('list'); }} />}
+                {view === 'dash' && <DashboardView doc={doc} update={update} lang={lang} t={t}
+                  onOpenTask={(task, listId) => { setSel({ type: 'list', listId }); setOpenTaskId(task.id); }}
+                  onOpenList={(id) => { setSel({ type: 'list', listId: id }); setView('list'); }} />}
                 {view === 'table' && <TableView entry={entry} t={t} lang={lang} sortBy={sortBy}
                   onOpen={(task) => setOpenTaskId(task.id)} onPatch={(task, patch) => patchTask(task.id, patch)} />}
                 {view === 'calendar' && <CalendarView entry={entry} t={t} lang={lang}
                   onOpen={(task) => setOpenTaskId(task.id)} onPatch={(task, patch) => patchTask(task.id, patch)} />}
-                {view === 'gantt' && <GanttView entry={entry} t={t} lang={lang} onOpen={(task) => setOpenTaskId(task.id)} />}
+                {view === 'gantt' && <GanttView entry={entry} t={t} lang={lang} doc={doc} update={update} toast={(m) => toasts.push(m)}
+                  onOpen={(task) => setOpenTaskId(task.id)} onPatch={(task, patch, delta) => patchTask(task.id, patch, { deltaDays: delta })} />}
               </div>
             </>
           )}
@@ -833,15 +900,21 @@ export default function SpaceApp() {
               </div>
             </div>
           )}
-          {sel.type === 'docs' && <div className="view-scroll"><DocsView doc={doc} update={update} lang={lang} t={t} /></div>}
+          {sel.type === 'docs' && <div className="view-scroll"><DocsView doc={doc} update={update} lang={lang} t={t} toast={(m) => toasts.push(m)} /></div>}
           {sel.type === 'goals' && <div className="view-scroll"><GoalsView doc={doc} update={update} lang={lang} t={t} /></div>}
           {sel.type === 'forms' && <div className="view-scroll"><FormsView doc={doc} update={update} lang={lang} t={t} toast={(m) => toasts.push(m)} /></div>}
           {sel.type === 'activity' && <div className="view-scroll"><ActivityView doc={doc} lang={lang} t={t} /></div>}
+          {sel.type === 'alltasks' && <div className="view-scroll"><AllTasksView doc={doc} update={update} lang={lang} t={t} toast={(m) => toasts.push(m)}
+            onOpenTask={(task, listId) => { setSel({ type: 'list', listId }); setOpenTaskId(task.id); }} /></div>}
+          {sel.type === 'timeline' && <div className="view-scroll"><TimelineView doc={doc} lang={lang} t={t}
+            onOpenTask={(task, listId) => { setSel({ type: 'list', listId }); setOpenTaskId(task.id); }} /></div>}
+          {sel.type === 'timesheet' && <div className="view-scroll"><TimesheetView doc={doc} lang={lang} t={t}
+            onOpenTask={(task, listId) => { setSel({ type: 'list', listId }); setOpenTaskId(task.id); }} /></div>}
           {sel.type === 'chat' && <div className="view-scroll"><ChatView doc={doc} update={update} lang={lang} /></div>}
           {sel.type === 'channels' && <div className="view-scroll"><ChannelsView doc={doc} update={update} lang={lang} /></div>}
           {sel.type === 'dms' && <div className="view-scroll"><DmView doc={doc} update={update} lang={lang} /></div>}
           {sel.type === 'planner' && <div className="view-scroll"><PlannerView doc={doc} update={update} lang={lang} onOpenTask={(row) => openFromHome(row)} /></div>}
-          {sel.type === 'ai' && <div className="view-scroll"><AiView doc={doc} lang={lang} /></div>}
+          {sel.type === 'ai' && <div className="view-scroll"><AiView doc={doc} lang={lang} prefill={assistantQ} onConsumePrefill={() => setAssistantQ('')} /></div>}
           {sel.type === 'team' && <div className="view-scroll"><TeamsView doc={doc} update={update} lang={lang} /></div>}
           {sel.type === 'inbox' && <div className="view-scroll"><InboxView doc={doc} update={update} lang={lang} t={t}
             onOpenTask={(row) => { if (row && row.task && row.list) openFromHome(row); }} /></div>}
@@ -856,8 +929,18 @@ export default function SpaceApp() {
               if (created) {
                 patchTask(created.id, {
                   desc: tk.desc || '', due: tk.due || null, priority: tk.priority || null, tags: tk.tags || [],
-                  subtasks: JSON.parse(JSON.stringify(tk.subtasks || [])), checklist: JSON.parse(JSON.stringify(tk.checklist || [])),
+                  checklist: JSON.parse(JSON.stringify(tk.checklist || [])),
                 });
+                update(d => {
+                  const src = findList(d, l.id);
+                  if (!src) return;
+                  const kids = (src.list.tasks || []).filter(x => x.parentId === tk.id);
+                  kids.forEach(kid => {
+                    d.counter = (d.counter || 0) + 1;
+                    const copy = { ...JSON.parse(JSON.stringify(kid)), id: 't-' + Math.random().toString(36).slice(2, 9), key: 'CU-' + d.counter, parentId: created.id, createdAt: new Date().toISOString() };
+                    src.list.tasks.push(copy);
+                  });
+                }, { noHistory: true });
                 setOpenTaskId(created.id);
               }
             }}
@@ -874,10 +957,21 @@ export default function SpaceApp() {
                 if (i < 0) return;
                 const [moved] = from.list.tasks.splice(i, 1);
                 to.list.tasks.unshift(moved);
+                runRules(d, { type: 'moved', taskId: moved.id, listId: toListId }, { lang });
               });
               setSel({ type: 'list', listId: toListId });
             }}
             onPatch={(patch, opts) => patchTask(openTask.id, patch, opts)}
+            onPatchTask={(taskId, patch, opts) => patchTask(taskId, patch, opts)}
+            onAddSubtask={(title) => {
+              let made = null;
+              update(d => { made = addSubtask(d, list.id, openTask.id, title); }, { noHistory: true });
+              return made;
+            }}
+            subtasks={(list.tasks || []).filter(x => x.parentId === openTask.id)}
+            onAsk={() => { setAssistantQ(lang === 'ar' ? 'المتأخر' : 'Overdue'); setSel({ type: 'ai', listId: null }); setOpenTaskId(null); }}
+            onAutomate={() => setAutoOpen(true)}
+            onShare={() => setShareOpen(true)}
             onDelete={() => deleteTask(openTask)} />
         )}
 
@@ -1069,83 +1163,11 @@ export default function SpaceApp() {
         </Modal>
 
         <AutomationsModal open={autoOpen} onClose={() => setAutoOpen(false)} doc={doc} update={update} list={list} lang={lang} t={t} />
-        <Modal open={integOpen} onClose={() => setIntegOpen(false)} title={lang === 'ar' ? 'التكاملات والمزامنة' : 'Integrations and sync'}>
-          <div className="col" style={{ gap: 12, paddingBottom: 14 }}>
-            <div className="small muted">{lang === 'ar'
-              ? 'شغلك محفوظ على الجهاز ده (localStorage) — مفيش سيرفر بياخد بياناتك. تقدر تطلع نسخة احتياطية في أي وقت، أو تستوردها على جهاز تاني.'
-              : 'Your work lives on this device (localStorage). There is no server holding your data. You can export a backup any time, or import it on another device.'}</div>
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn" onClick={() => { downloadJSON(doc, 'flowspace-backup.json'); toasts.push(t('export_done')); }}><Icon name="download" size={15} />{t('export_json')}</button>
-              <button className="btn" onClick={() => fileRef.current?.click()}><Icon name="upload" size={15} />{t('import_json')}</button>
-            </div>
-            <div className="divider" />
-            <div className="integ-block">
-              <b>{lang === 'ar' ? 'تقويم .ics (من غير تسجيل دخول)' : 'Calendar .ics (no sign-in)'}</b>
-              <div className="small muted">{lang === 'ar'
-                ? 'بيطلع ملف فيه كل مهمة لها تاريخ استحقاق. استورده في Google Calendar أو Apple Calendar ويفضل محدّث لما تنزّله تاني.'
-                : 'Exports every task that has a due date. Import it into Google Calendar or Apple Calendar; re-export to refresh.'}</div>
-              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                <button className="btn" onClick={() => {
-                  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Flowspace//Tasks//AR', 'CALSCALE:GREGORIAN'];
-                  (doc.spaces || []).forEach(sp => {
-                    [...(sp.lists || []), ...((sp.folders || []).flatMap(f => f.lists || []))].forEach(l => {
-                      (l.tasks || []).forEach(tk => {
-                        if (!tk.due) return;
-                        const d = String(tk.due).replace(/-/g, '');
-                        lines.push('BEGIN:VEVENT', `UID:${tk.id}@flowspace`, `DTSTAMP:${d}T090000Z`, `DTSTART;VALUE=DATE:${d}`,
-                          `SUMMARY:${String(tk.title || '').replace(/[\n,;]/g, ' ')}`,
-                          `DESCRIPTION:${String(sp.name || '')} / ${String(l.name || '')}`.replace(/[\n,;]/g, ' '),
-                          'END:VEVENT');
-                      });
-                    });
-                  });
-                  lines.push('END:VCALENDAR');
-                  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-                  const url = URL.createObjectURL(blob);
-                  setIcsLink(url);
-                  const a = document.createElement('a');
-                  a.href = url; a.download = 'flowspace-tasks.ics'; a.click();
-                  toasts.push(lang === 'ar' ? 'نزل ملف التقويم' : 'Calendar file downloaded');
-                }}><Icon name="calendar" size={15} />{lang === 'ar' ? 'نزّل ملف .ics' : 'Download .ics'}</button>
-                {icsLink ? <a className="btn" href={icsLink} target="_blank" rel="noreferrer">{lang === 'ar' ? 'افتح اللينك' : 'Open link'}</a> : null}
-              </div>
-            </div>
-            <div className="divider" />
-            <div className="integ-block">
-              <b>{lang === 'ar' ? 'GitHub عام (من غير تسجيل دخول)' : 'Public GitHub (no sign-in)'}</b>
-              <div className="small muted">{lang === 'ar'
-                ? 'اكتب اسم مستخدم أو منظمة وشوف الريبوهات العامة، وتقدر تعمل مهمة متابعة لأي واحد فيهم.'
-                : 'Type a username or org to list public repos, then create a follow-up task for any of them.'}</div>
-              <div className="row" style={{ gap: 8 }}>
-                <input className="input" style={{ flex: 1 }} value={ghUser} placeholder="octocat"
-                  onChange={e => setGhUser(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') loadGh(); }} />
-                <button className="btn" onClick={loadGh}>{lang === 'ar' ? 'اعرض' : 'Load'}</button>
-              </div>
-              {ghState ? <div className="small muted">{ghState === 'loading' ? (lang === 'ar' ? 'بيحمّل…' : 'Loading…') : ghState}</div> : null}
-              {ghRepos.length ? (
-                <div className="integ-repos">
-                  {ghRepos.map(rp => (
-                    <div key={rp.name} className="integ-repo">
-                      <a href={rp.url} target="_blank" rel="noreferrer" className="integ-repo-name">{rp.name}</a>
-                      <span className="tiny muted">★ {rp.stars} · {lang === 'ar' ? 'مشاكل' : 'issues'} {rp.issues}</span>
-                      <button className="btn btn-sm" onClick={() => {
-                        const target = list ? list.id : ((doc.spaces || [])[0] || {}).lists?.[0]?.id;
-                        if (!target) return;
-                        const created = addTask(target, (lang === 'ar' ? 'متابعة ريبو ' : 'Follow up repo ') + rp.name, null);
-                        if (created) { patchTask(created.id, { desc: rp.url }); toasts.push(lang === 'ar' ? 'اتضافت مهمة المتابعة' : 'Follow-up task added'); }
-                      }}>{lang === 'ar' ? 'ضيف مهمة' : 'Add task'}</button>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-            <div className="divider" />
-            <div className="small">{lang === 'ar'
-              ? 'اللي محتاج تسجيل دخولك: Google Calendar و Slack — قوللي وأنا أجهزهم لما تحب.'
-              : 'Need your sign-in: Google Calendar and Slack. Tell me when you want them connected.'}</div>
-          </div>
-        </Modal>
+        <BackupModal open={backupOpen} onClose={() => setBackupOpen(false)} doc={doc} update={update} replace={replace} lang={lang} t={t}
+          toast={(m) => toasts.push(m)} onRestore={() => setSel({ type: 'home', listId: null })} />
+        <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} doc={doc} list={list} lang={lang} t={t} toast={(m) => toasts.push(m)} />
+        <IntegrationsModal open={integOpen} onClose={() => setIntegOpen(false)} doc={doc} update={update} lang={lang} t={t}
+          toast={(m) => toasts.push(m)} onOpenBackup={() => setBackupOpen(true)} />
         {fieldsOpen && list && (
           <FieldsDrawer open={fieldsOpen} onClose={() => setFieldsOpen(false)} list={list} update={update} lang={lang} t={t} />
         )}
