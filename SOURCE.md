@@ -1,15 +1,27 @@
 # Source
 
-`*-source.b64` is the base64 of a tar.gz of the buildable source
-(`package.json`, vite config, entry html, `src/**`).
+`flowspace-source.b64` is the base64 of a tar.gz of the buildable source, and `source/` is the
+same tree unpacked (they are identical).
 
 ```bash
-node unpack-source.mjs flowboard-source.b64 ./src-tree   # or flowspace-source.b64
+node unpack-source.mjs flowspace-source.b64 ./src-tree
 cd src-tree && npm install
-npx vite build --config vite.board.min.config.js         # space: vite.space.min.config.js
+npx vite build --config vite.space.min.config.js
 ```
 
-Then publish `dist/*/assets/*.js` as `app.js`, `assets/*.css` as `app.css`, and a small
-`index.html` that loads `./app.js` and `./app.css` (that is what the live site serves).
+Publishing: copy `dist/space-min/assets/*.js` to `app.js` and `dist/space-min/assets/*.css` to
+`app.css` at the repo root. `index.html` loads `./app.js` + `./app.css`.
 
-Layout: `src/shared` (store, i18n, UI kit, drag & drop) + `src/board` or `src/space`.
+Tests (no dependencies, Node 18+):
+
+```bash
+cd source && node --test tests/*.test.mjs     # 8 tests
+```
+
+Layout: `src/shared` (store, i18n, UI kit, drag & drop) + `src/space` (space app, views, task
+panel, themes, seed).
+
+Themes: `src/space/themes.js` mirrors ClickUp's appearance model — Appearance (Light / Dark /
+Auto) and the ten Workspace theme colours (Black default, Purple, Blue, Pink, Violet, Indigo,
+Orange, Teal, Bronze, Mint), plus the Space colour & icon picker. The theme is applied as CSS
+variables on `<html>`, so every button, link, pill and highlight follows it in both modes.
