@@ -1003,6 +1003,7 @@ button.avatar { border: 0; cursor: pointer; }
   --ctl-font: 13px;
   --ctl-border: 1px solid var(--line, #e6e7eb);
   --ctl-bg: var(--card, #fff);
+  --ctl-fg: inherit;
   --ctl-focus: 0 0 0 3px rgba(124, 92, 255, .22);
   --ctl-disabled-op: .55;
 }
@@ -1014,6 +1015,13 @@ button.avatar { border: 0; cursor: pointer; }
   padding: var(--ctl-pad);
   font: inherit;
   font-size: var(--ctl-font);
+  color: var(--ctl-fg);
+}
+[data-theme="dark"] {
+  --ctl-bg: #23252d;
+  --ctl-border: 1px solid #34363f;
+  --ctl-fg: #e8e9ee;
+  --ctl-focus: 0 0 0 3px rgba(124, 92, 255, .32);
 }
 textarea.input { height: auto; min-height: 76px; padding: 8px 10px; line-height: 1.6; }
 .input:focus, .select:focus, textarea.input:focus, .date-input:focus, .pf-input:focus, .fd-input:focus, .qc-input:focus {
