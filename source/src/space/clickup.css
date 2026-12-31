@@ -723,3 +723,14 @@ button.avatar { border: 0; cursor: pointer; }
 .appbar .lang-switch { display: inline-flex; gap: 4px; }
 .appbar .lang-switch .btn-primary { background: var(--accent); border-color: transparent; color: #fff; }
 .appbar .theme-toggle-label { font-size: 12px; }
+
+/* ---------- dashboard: time report ---------- */
+.dash-time { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.dash-time-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dash-time-head b { font-size: 13px; font-weight: 800; }
+.dash-time-total { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dash-days { display: flex; align-items: flex-end; gap: 6px; height: 92px; }
+.dash-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.dash-day-bar { width: 100%; height: 64px; display: flex; align-items: flex-end; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
+.dash-day-bar i { display: block; width: 100%; background: var(--accent); border-radius: 5px 5px 0 0; min-height: 2px; }
+.dash-time-list { display: flex; flex-direction: column; gap: 2px; }

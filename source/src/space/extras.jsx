@@ -241,6 +241,52 @@ export function Dashboard({ doc, lang, t, onOpenList }) {
   const total = rows.reduce((n, r) => n + r.total, 0);
   const done = rows.reduce((n, r) => n + r.done, 0);
   const late = rows.reduce((n, r) => n + r.overdue, 0);
+
+  /* ---- time report: tracked hours this week / this month, per day and per task ---- */
+  const [span, setSpan] = useState('week');
+  const time = useMemo(() => {
+    const now = new Date();
+    const from = span === 'week'
+      ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7))
+      : new Date(now.getFullYear(), now.getMonth(), 1);
+    from.setHours(0, 0, 0, 0);
+    const days = [];
+    if (span === 'week') {
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(from); d.setDate(from.getDate() + i);
+        days.push({ key: d.toISOString().slice(0, 10), label: d.toLocaleDateString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'short' }), secs: 0 });
+      }
+    } else {
+      const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      for (let i = 1; i <= last; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), i);
+        days.push({ key: d.toISOString().slice(0, 10), label: String(i), secs: 0 });
+      }
+    }
+    const byKey = Object.fromEntries(days.map(d => [d.key, d]));
+    const perTask = [];
+    (doc.spaces || []).forEach(sp => {
+      [...(sp.lists || []), ...(sp.folders || []).flatMap(f => f.lists || [])].forEach(l => {
+        (l.tasks || []).forEach(tk => {
+          let secs = 0;
+          (tk.timeEntries || []).forEach(en => {
+            const when = new Date(en.start);
+            if (isNaN(when) || when < from) return;
+            secs += en.secs || 0;
+            const k = when.toISOString().slice(0, 10);
+            if (byKey[k]) byKey[k].secs += en.secs || 0;
+          });
+          if (secs > 0) perTask.push({ id: tk.id, title: tk.title, listId: l.id, list: l.name, space: sp.name, secs });
+        });
+      });
+    });
+    perTask.sort((a, b) => b.secs - a.secs);
+    const totalSecs = perTask.reduce((n, x) => n + x.secs, 0);
+    const max = Math.max(1, ...days.map(d => d.secs));
+    return { days, perTask, totalSecs, max };
+  }, [doc, span, lang]);
+  const hrs = (secs) => (secs >= 3600 ? (Math.round(secs / 360) / 10) : Math.round(secs / 60)) + (secs >= 3600 ? 'h' : 'm');
+
   return (
     <div className="dash-wrap">
       <div className="dash-cards">
@@ -248,6 +294,40 @@ export function Dashboard({ doc, lang, t, onOpenList }) {
         <div className="dash-card"><div className="dash-num" style={{ color: 'var(--success, #1e9e5a)' }}>{done}</div><div className="small muted">{L('مكتملة', 'Completed')}</div></div>
         <div className="dash-card"><div className="dash-num" style={{ color: 'var(--danger)' }}>{late}</div><div className="small muted">{L('متأخرة', 'Overdue')}</div></div>
         <div className="dash-card"><div className="dash-num">{total ? Math.round(done * 100 / total) : 0}%</div><div className="small muted">{L('نسبة الإنجاز', 'Completion')}</div></div>
+      </div>
+      <div className="dash-time">
+        <div className="dash-time-head">
+          <b>{L('تقرير الوقت', 'Time report')}</b>
+          <div className="segmented">
+            <button className={cls(span === 'week' && 'is-active')} onClick={() => setSpan('week')}>{L('الأسبوع', 'Week')}</button>
+            <button className={cls(span === 'month' && 'is-active')} onClick={() => setSpan('month')}>{L('الشهر', 'Month')}</button>
+          </div>
+          <div className="grow" />
+          <span className="dash-time-total">{hrs(time.totalSecs)}</span>
+          <span className="tiny muted">{L('إجمالي متسجل', 'total tracked')}</span>
+        </div>
+        <div className="dash-days">
+          {time.days.map(d => (
+            <div key={d.key} className="dash-day" title={hrs(d.secs)}>
+              <div className="dash-day-bar"><i style={{ height: Math.round((d.secs / time.max) * 100) + '%' }} /></div>
+              <span className="tiny muted">{d.label}</span>
+            </div>
+          ))}
+        </div>
+        {time.perTask.length === 0 ? (
+          <div className="small muted">{L('لسه مفيش وقت متسجل في الفترة دي — شغّل المؤقت من بانل أي مهمة.', 'No time tracked in this period yet — start the timer from a task panel.')}</div>
+        ) : (
+          <div className="dash-time-list">
+            {time.perTask.slice(0, 8).map(x => (
+              <button key={x.id} className="dash-row" onClick={() => onOpenList(x.listId)}>
+                <span className="small truncate" style={{ flex: 1, textAlign: 'start' }}>{x.title}</span>
+                <span className="tiny muted">{x.space} › {x.list}</span>
+                <span className="dash-track" style={{ maxWidth: 160 }}><span className="dash-fill" style={{ width: Math.round((x.secs / (time.perTask[0].secs || 1)) * 100) + '%' }} /></span>
+                <span className="tiny" style={{ width: 52, textAlign: 'end' }}>{hrs(x.secs)}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="dash-bars">
         {rows.map(r => (
