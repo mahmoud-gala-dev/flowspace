@@ -33,6 +33,25 @@ export default function SpaceApp() {
   const [railOpen, setRailOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(() => localStorage.getItem('cu-rail') === '1');
   const [bannerHidden, setBannerHidden] = useState(() => localStorage.getItem('cu-banner') === '1');
+  const [installEvt, setInstallEvt] = useState(null);
+  useEffect(() => {
+    const onPrompt = (e) => { e.preventDefault(); setInstallEvt(e); };
+    const onInstalled = () => setInstallEvt(null);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('appinstalled', onInstalled); };
+  }, []);
+  const installApp = async () => {
+    if (!installEvt) return;
+    installEvt.prompt();
+    try {
+      const choice = await installEvt.userChoice;
+      toasts.push(choice && choice.outcome === 'accepted'
+        ? (lang === 'ar' ? 'اتثبت Flowspace على جهازك' : 'Flowspace is installed')
+        : (lang === 'ar' ? 'اتلغى التثبيت' : 'Install cancelled'));
+    } catch (e) {}
+    setInstallEvt(null);
+  };
   const [collapsed, setCollapsed] = useState({});
   const [nameDialog, setNameDialog] = useState(null);
   const [statusDialog, setStatusDialog] = useState(null);
@@ -350,6 +369,11 @@ export default function SpaceApp() {
           <div className="topbar-spacer" />
           <ThemeToggle theme={theme} setTheme={setTheme} lang={lang} />
           <LangToggle lang={lang} setLang={setLang} />
+          {installEvt && (
+            <button className="icon-btn appbar-icon install-btn" title={lang === 'ar' ? 'ثبّت التطبيق' : 'Install app'} onClick={installApp}>
+              <Icon name="download" />
+            </button>
+          )}
           <button className="icon-btn appbar-icon bell" title={lang === 'ar' ? 'الإشعارات' : 'Notifications'} onClick={() => setNotifOpen(true)}>
             <Icon name="bell" />
             {(doc.notifs || []).filter(n => !n.read).length > 0 && <span className="bell-dot">{(doc.notifs || []).filter(n => !n.read).length}</span>}
