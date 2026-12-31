@@ -175,7 +175,7 @@ export function GoalsView({ doc, update, lang, t }) {
               </div>
               <div className="goal-bar"><span style={{ width: pct + '%' }} className={cls('goal-fill', done && 'is-done')} /></div>
               <div className="goal-foot">
-                <span className="goal-num">{value}<span className="muted"> / {target}</span></span>
+                <span className="goal-num" dir="ltr">{value}<span className="muted"> / {target}</span></span>
                 <span className="tiny muted">{goal.type === 'time' ? L(lang, 'ساعة', 'h') : goal.type === 'tasks' ? L(lang, 'مهمة', 'tasks') : ''}</span>
                 <div className="grow" />
                 <span className="tiny" style={{ color: done ? 'var(--ok)' : 'var(--text-3)' }}>{pct}%</span>
