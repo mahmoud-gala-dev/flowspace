@@ -17,6 +17,7 @@ export function useDnd() {
     clearTimeout(s.timer);
     s.ghost?.remove();
     s.el?.classList.remove('is-source');
+    if (s.el) { s.el.style.opacity = ''; }
     document.body.classList.remove('is-dragging');
     document.body.style.touchAction = '';
     st.current = null;
