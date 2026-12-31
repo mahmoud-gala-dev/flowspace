@@ -1033,3 +1033,12 @@ textarea.input { height: auto; min-height: 76px; padding: 8px 10px; line-height:
 .pf-brain { display: flex; align-items: center; gap: 8px; height: 36px; margin: 6px 0 12px; padding: 0 10px; border: 1px dashed var(--line, #e6e7eb); border-radius: 10px; color: var(--muted, #6b7280); }
 .pf-brain-input { flex: 1; min-width: 0; height: 28px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; outline: none; }
 .pf-brain-hint { font-size: 11px; opacity: .7; white-space: nowrap; }
+[data-theme="dark"] {
+  --surface: #1c1e26;
+  --surface-2: #23252d;
+  --border: #34363f;
+  --text-2: #c9ccd6;
+  --text-3: #8d93a3;
+}
+[data-theme="dark"] .ms-msg { background: #262832; border-color: #34363f; color: #e8e9ee; }
+[data-theme="dark"] .ms-main, [data-theme="dark"] .ms-side { background: #1c1e26; border-color: #34363f; }
