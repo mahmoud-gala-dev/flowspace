@@ -703,6 +703,8 @@ export default function SpaceApp() {
                 </button>
                 <div className="topbar-spacer" />
                 <span className="tiny muted">{list.tasks.length} {t('task_count')}</span>
+                <span className="tool-assignee" title={t('me')}>{lang === 'ar' ? 'م' : 'M'}</span>
+                <button className="icon-btn tool-search" title={t('search')} onClick={() => setPaletteOpen(true)}><Icon name="search" size={15} /></button>
                 <button className="tool-btn" onClick={(e) => menu.open(e, [
                   { label: lang === 'ar' ? 'تخصيص العرض' : 'Customize view' },
                   { label: lang === 'ar' ? 'تجميع حسب' : 'Group by', icon: 'layers', onClick: () => {} },

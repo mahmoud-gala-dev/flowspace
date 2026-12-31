@@ -904,3 +904,5 @@ button.avatar { border: 0; cursor: pointer; }
 .fd-toggle span { position: absolute; top: 2px; inset-inline-start: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: inset-inline-start .15s ease; }
 .fd-toggle.is-on { background: var(--accent); }
 .fd-toggle.is-on span { inset-inline-start: 15px; }
+.tool-assignee { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; flex: 0 0 auto; }
+.tool-search { width: 26px; height: 26px; color: var(--text-3); }
