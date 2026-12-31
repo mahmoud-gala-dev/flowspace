@@ -433,6 +433,14 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
             </div>
           </Section>
 
+          {(task.whiteboard || task.boardNote) && (
+            <Section icon="edit" title={L('السبورة', 'Whiteboard')} hint={L('رسم وملاحظات اتعملت من مودال الإنشاء.', 'Drawing and notes made in the create modal.')}>
+              <div className="pf-wb">
+                {task.whiteboard && <img src={task.whiteboard} alt="whiteboard" />}
+                {task.boardNote && <div className="pf-wb-note">{task.boardNote}</div>}
+              </div>
+            </Section>
+          )}
           <Section icon="file" title={L('المرفقات', 'Attachments')}
             hint={L('روابط أو ملفات صغيرة (أقل من 1.5 ميجا) بتتحفظ مع المهمة.', 'Links or small files (under 1.5 MB) saved with the task.')}>
             {(task.attachments || []).length === 0 ? <div className="pf-empty-line">{L('مفيش مرفقات', 'No attachments')}</div> : (

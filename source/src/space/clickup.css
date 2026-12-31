@@ -906,3 +906,67 @@ button.avatar { border: 0; cursor: pointer; }
 .fd-toggle.is-on span { inset-inline-start: 15px; }
 .tool-assignee { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; flex: 0 0 auto; }
 .tool-search { width: 26px; height: 26px; color: var(--text-3); }
+
+/* ---------- chat / channels / dm / planner / ai / teams ---------- */
+.ms-wrap { padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.ms-wrap.ms-split { flex-direction: row; gap: 12px; align-items: stretch; height: calc(100vh - 120px); }
+.ms-side { width: 220px; flex: 0 0 auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); display: flex; flex-direction: column; overflow: auto; }
+.ms-side-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; font-size: 12px; border-bottom: 1px solid var(--border); }
+.ms-side-head b { flex: 1; }
+.ms-side-row { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; background: transparent; color: var(--text-2); font-size: 12.5px; text-align: start; }
+.ms-side-row:hover { background: var(--surface-hover); color: var(--text); }
+.ms-side-row.is-active { background: var(--accent-soft); color: var(--accent); }
+.ms-side-row .count { margin-inline-start: auto; font-size: 10.5px; color: var(--text-3); }
+.ms-hash { color: var(--text-3); font-weight: 700; }
+.ms-main { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 6px; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); }
+.ms-main-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 13px; }
+.ms-thread { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ms-msg { max-width: 72%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; align-self: flex-start; }
+.ms-msg.is-mine { align-self: flex-end; background: var(--accent-soft); border-color: transparent; }
+.ms-msg.is-ai { background: var(--surface-3); }
+.ms-meta { font-size: 10.5px; color: var(--text-3); margin-bottom: 2px; }
+.ms-text { font-size: 12.5px; white-space: pre-wrap; }
+.ms-empty { padding: 12px; }
+.ms-composer { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--border); }
+.ms-input { flex: 1; height: 32px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); padding: 0 10px; font-size: 12.5px; outline: 0; }
+.ms-input:focus { border-color: var(--accent); }
+
+.planner-wrap { padding: 16px 20px 30px; }
+.planner-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.planner-col { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); min-height: 150px; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+.planner-col.is-today { border-color: var(--accent); }
+.planner-head { font-size: 11px; font-weight: 700; color: var(--text-3); padding: 2px 4px 6px; }
+.planner-card { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 4px; background: var(--surface-2); font-size: 11.5px; cursor: grab; }
+.planner-card:hover { background: var(--surface-hover); }
+.planner-card .dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+.planner-empty { padding: 4px; }
+.planner-unscheduled { margin-top: 14px; border: 1px dashed var(--border); border-radius: 6px; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.planner-unscheduled .planner-head { width: 100%; }
+
+.ai-wrap { padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 120px); }
+.ai-prompts { display: flex; gap: 6px; flex-wrap: wrap; }
+.ai-prompt { height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-size: 12px; }
+.ai-prompt:hover { border-color: var(--accent); color: var(--accent); }
+.ai-log { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); border-radius: 6px; padding: 12px; }
+.ai-item { display: flex; flex-direction: column; gap: 6px; }
+.ai-q { align-self: flex-end; background: var(--accent-soft); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 12.5px; }
+.ai-a { white-space: pre-wrap; background: var(--surface-2); border: 1px solid var(--border); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; line-height: 1.7; }
+
+.team-wrap { padding: 16px 20px 30px; }
+.team-add { display: flex; gap: 8px; margin-bottom: 12px; }
+.team-list { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.team-row { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.team-row:last-child { border-bottom: 0; }
+
+/* quick create: whiteboard + dashboard tabs */
+.qc-wb { display: flex; flex-direction: column; gap: 8px; }
+.qc-wb-bar { display: flex; align-items: center; gap: 8px; }
+.qc-wb-canvas { width: 100%; height: 240px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); touch-action: none; cursor: crosshair; }
+.qc-wb-note { width: 100%; font-family: inherit; font-size: 12.5px; }
+.qc-dash { display: flex; flex-direction: column; gap: 10px; }
+.qc-dash-title { font-size: 12px; font-weight: 700; color: var(--text-3); }
+.qc-dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+.qc-dash-grid > div { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+.pf-wb { display: flex; flex-direction: column; gap: 8px; }
+.pf-wb img { width: 100%; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); }
+.pf-wb-note { font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; white-space: pre-wrap; }

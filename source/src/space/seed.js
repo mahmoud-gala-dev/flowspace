@@ -85,6 +85,9 @@ export function seedSpace() {
   listB.tasks = [
     newTask('حجز موعد طبيب الأسنان', 'st-open', 'CU-7', { priority: 'normal', due: d(3), tags: ['صحة'] }),
     newTask('تجديد الاشتراك الرياضي', 'st-open', 'CU-8', { due: d(6) }),
+    newTask('مكالمة مع البنك بخصوص الحساب', 'st-open', 'CU-11', { priority: 'high', due: d(-3), tags: ['بنك'] }),
+    newTask('شراء هدية العيد', 'st-open', 'CU-12', { due: d(8) }),
+    newTask('صيانة العربية', 'st-done', 'CU-13', { due: d(-6) }),
   ];
   const folder = { id: uid('f'), name: 'مشروع الموقع', lists: [listA] };
   const work = { id: uid('sp'), name: 'عملي', color: '#7B68EE', folders: [folder], lists: [listB] };
@@ -93,10 +96,42 @@ export function seedSpace() {
   listC.tasks = [
     newTask('خلص 30 صفحة من كتاب Atomic Habits', 'st-progress', 'CU-9', { due: d(1), tags: ['كتاب'] }),
     newTask('اكتب ملخص الفصل الثالث', 'st-open', 'CU-10', { due: d(5) }),
+    newTask('اسمع حلقة بودكاست عن الإنتاجية', 'st-open', 'CU-14', { due: d(2) }),
+    newTask('راجع كورس الإنجليزية — الوحدة 4', 'st-done', 'CU-15', { due: d(-4) }),
   ];
+
+  /* قايمة تسويق فيها تفاصيل أكتر: تعليقات، وقت متسجل، مهام فرعية واعتماديات */
+  const listD = newList('تسويق');
+  const tpl = [
+    ['خطة المحتوى لشهر يناير', 'st-progress', 'high', d(2), ['محتوى'], 3],
+    ['تصميم بانر الحملة', 'st-progress', 'urgent', d(0), ['تصميم'], 2],
+    ['كتابة 4 بوستات لينكد إن', 'st-open', 'normal', d(4), ['محتوى'], 1],
+    ['مراجعة أرقام الحملة السابقة', 'st-review', 'high', d(-1), ['تحليل'], 4],
+    ['تجهيز نشرة الإيميل الشهرية', 'st-open', 'normal', d(7), ['إيميل'], 0],
+    ['تحديث صفحة الأسعار', 'st-done', 'low', d(-5), ['موقع'], 2],
+  ];
+  listD.tasks = tpl.map(([title, statusId, priority, due, tags, hours], i) => newTask(title, statusId, 'CU-' + (16 + i), {
+    priority, due, tags,
+    desc: 'المطلوب: نسخة نهائية + مراجعة سريعة قبل النشر.',
+    estimate: hours || null,
+    timeEntries: hours ? [{ id: uid('te'), start: new Date(Date.now() - 86400000).toISOString(), end: new Date(Date.now() - 86400000 + hours * 3600000).toISOString(), secs: hours * 3600 }] : [],
+    comments: i === 0 ? [
+      { id: uid('cm'), text: 'خلّي بالك من عدد البوستات — 4 في الشهر كفاية.', at: new Date(Date.now() - 7200000).toISOString() },
+      { id: uid('cm'), text: 'تمام، هبدأ بالخطة وأبعتلك المسودة بكرة.', at: new Date(Date.now() - 3600000).toISOString() },
+    ] : [],
+    subtasks: i === 0 ? [
+      { id: uid('s'), title: 'تجميع أفكار الشهر', done: true },
+      { id: uid('s'), title: 'توزيع الأفكار على الأسابيع', done: false },
+    ] : [],
+  }));
+  listD.tasks[2].deps = [listD.tasks[0].id];
+  work.folders.push({ id: uid('f'), name: 'التسويق', lists: [listD] });
+
   const learn = { id: uid('sp'), name: 'تعلّم', color: '#1090E0', folders: [], lists: [listC] };
 
   const docs = [{
+    id: uid('doc'), spaceId: work.id, title: 'دليل إطلاق المشروع', body: 'خطوات الإطلاق:\n\n1. مراجعة المحتوى\n2. تجربة على الموبايل\n3. نشر على main\n4. متابعة أول 48 ساعة', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+  }, {
     id: uid('doc'), spaceId: work.id, title: 'ملاحظات الاجتماع الأسبوعي',
     body: 'الاجتماع كل يوم أحد الساعة 10.\n\n- مراجعة مهام الأسبوع اللي فات\n- اللي متأخر وسببه\n- أول 3 حاجات للأسبوع الجاي',
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
@@ -116,7 +151,32 @@ export function seedSpace() {
     submissions: [], createdAt: new Date().toISOString(),
   }];
 
-  return { version: 1, counter: 10, spaces: [work, learn], docs, goals, forms, updatedAt: new Date().toISOString() };
+  const chat = [
+    { id: uid('msg'), at: new Date(Date.now() - 5400000).toISOString(), mine: true, author: 'أنا', text: 'افتكرت: العرض الجديد محتاج سكرينات من الموبايل.' },
+    { id: uid('msg'), at: new Date(Date.now() - 5000000).toISOString(), mine: true, author: 'أنا', text: 'أعمله بكرة الصبح قبل الاجتماع.' },
+  ];
+  const channels = [
+    { id: uid('ch'), name: 'عام', messages: [
+      { id: uid('msg'), at: new Date(Date.now() - 7200000).toISOString(), mine: true, author: 'أنا', text: 'الاجتماع الأسبوعي اتنقل لـ 11.' },
+      { id: uid('msg'), at: new Date(Date.now() - 7000000).toISOString(), mine: false, author: 'سارة', text: 'تمام، هحضر.' },
+    ] },
+    { id: uid('ch'), name: 'التسويق', messages: [
+      { id: uid('msg'), at: new Date(Date.now() - 3600000).toISOString(), mine: false, author: 'كريم', text: 'خطة المحتوى جاهزة للمراجعة.' },
+    ] },
+  ];
+  const dms = [
+    { id: uid('dm'), name: 'سارة', messages: [
+      { id: uid('msg'), at: new Date(Date.now() - 4000000).toISOString(), mine: false, author: 'سارة', text: 'بعتلك ملف الأرقام على الإيميل.' },
+    ] },
+    { id: uid('dm'), name: 'كريم', messages: [] },
+  ];
+  const team = [
+    { id: uid('tm'), name: 'محمود جلال', role: 'owner', joinedAt: new Date().toISOString() },
+    { id: uid('tm'), name: 'سارة', role: 'member', joinedAt: new Date().toISOString() },
+    { id: uid('tm'), name: 'كريم', role: 'member', joinedAt: new Date().toISOString() },
+  ];
+
+  return { version: 1, counter: 22, spaces: [work, learn], docs, goals, forms, chat, channels, dms, team, updatedAt: new Date().toISOString() };
 }
 
 /** Walks the tree and returns { space, folder, list, spaceId, folderId } for a list id. */

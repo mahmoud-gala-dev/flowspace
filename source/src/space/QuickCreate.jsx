@@ -25,6 +25,10 @@ export default function QuickCreate({ open, onClose, doc, lang, t, list, default
   const [menu, setMenu] = useState(null);                 // 'list' | 'status' | 'more'
   const inputRef = useRef(null);
   const dateRef = useRef(null);
+  const canvasRef = useRef(null);
+  const drawing = useRef(false);
+  const [wbImage, setWbImage] = useState('');
+  const [wbNote, setWbNote] = useState('');
   const lists = useMemo(() => allListsFlat(doc), [doc]);
   const current = lists.find(x => x.list.id === listId) || lists[0];
   const statuses = current ? (current.list.statuses || []) : [];
@@ -32,7 +36,7 @@ export default function QuickCreate({ open, onClose, doc, lang, t, list, default
   useEffect(() => {
     if (!open) return;
     setTitle(''); setDesc(''); setDue(''); setPriority(null); setTags([]); setRemindAt('');
-    setTab('task'); setMenu(null);
+    setTab('task'); setMenu(null); setWbImage(''); setWbNote('');
     const lid = list ? list.id : (lists[0] ? lists[0].list.id : '');
     setListId(lid);
     const e = lists.find(x => x.list.id === lid);
@@ -52,6 +56,7 @@ export default function QuickCreate({ open, onClose, doc, lang, t, list, default
     onCreate({
       title: name, desc, listId, statusId: statusId || (statuses[0] && statuses[0].id),
       due: due || null, priority, tags, remindAt: remindAt || null,
+      whiteboard: wbImage || null, boardNote: wbNote || '',
     });
     onClose();
   };
@@ -66,7 +71,7 @@ export default function QuickCreate({ open, onClose, doc, lang, t, list, default
     <div className="qc-overlay" onMouseDown={(e) => { if (e.target.classList.contains('qc-overlay')) onClose(); }}>
       <div className="qc-card" onMouseDown={() => setMenu(null)}>
         <div className="qc-tabs">
-          {[['task', L('مهمة', 'Task')], ['doc', L('مستند', 'Doc')], ['reminder', L('تذكير', 'Reminder')]].map(([id, label]) => (
+          {[['task', L('مهمة', 'Task')], ['doc', L('مستند', 'Doc')], ['reminder', L('تذكير', 'Reminder')], ['whiteboard', L('سبورة', 'Whiteboard')], ['dashboard', L('لوحة', 'Dashboard')]].map(([id, label]) => (
             <button key={id} className={cls('qc-tab', tab === id && 'is-active')}
               onClick={() => { if (id === 'doc') { onClose(); onOpenDoc && onOpenDoc(); return; } setTab(id); }}>{label}</button>
           ))}
@@ -76,6 +81,54 @@ export default function QuickCreate({ open, onClose, doc, lang, t, list, default
         </div>
 
         <div className="qc-body">
+          {tab === 'whiteboard' && (
+            <div className="qc-wb">
+              <div className="qc-wb-bar">
+                <span className="tiny muted">{L('ارسم أو الصق ملاحظات لاصقة على المهمة.', 'Draw or jot sticky notes for the task.')}</span>
+                <div className="grow" />
+                <button className="btn btn-sm" onClick={() => {
+                  const c = canvasRef.current; if (!c) return;
+                  const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+                }}>{L('امسح السبورة', 'Clear board')}</button>
+              </div>
+              <canvas ref={canvasRef} width={560} height={240} className="qc-wb-canvas"
+                onPointerDown={(e) => {
+                  const c = canvasRef.current; const r = c.getBoundingClientRect();
+                  drawing.current = true;
+                  const ctx = c.getContext('2d');
+                  ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#7B68EE';
+                  ctx.lineWidth = 2; ctx.lineCap = 'round';
+                  ctx.beginPath(); ctx.moveTo(e.clientX - r.left, e.clientY - r.top);
+                }}
+                onPointerMove={(e) => {
+                  if (!drawing.current) return;
+                  const c = canvasRef.current; const r = c.getBoundingClientRect();
+                  const ctx = c.getContext('2d');
+                  ctx.lineTo(e.clientX - r.left, e.clientY - r.top); ctx.stroke();
+                }}
+                onPointerUp={() => { drawing.current = false; const c = canvasRef.current; if (c) setWbImage(c.toDataURL('image/png')); }}
+                onPointerLeave={() => { drawing.current = false; }}
+              />
+              <textarea className="input qc-wb-note" rows={3} value={wbNote} onChange={e => setWbNote(e.target.value)}
+                placeholder={L('ملاحظة لاصقة على السبورة…', 'Sticky note on the board…')} />
+            </div>
+          )}
+          {tab === 'dashboard' && (
+            <div className="qc-dash">
+              <div className="qc-dash-title">{L('ملخص قبل الإنشاء', 'Summary before you create')}</div>
+              <div className="qc-dash-grid">
+                <div><span className="tiny muted">{L('القايمة', 'List')}</span><b>{current ? current.list.name : '—'}</b></div>
+                <div><span className="tiny muted">{L('الحالة', 'Status')}</span><b>{(statuses.find(x => x.id === statusId) || {}).name ? (statuses.find(x => x.id === statusId).name[lang] || statuses.find(x => x.id === statusId).name.ar) : '—'}</b></div>
+                <div><span className="tiny muted">{L('الاستحقاق', 'Due')}</span><b>{due ? fmtDate(due, lang) : '—'}</b></div>
+                <div><span className="tiny muted">{L('الأولوية', 'Priority')}</span><b>{priority ? t(priority) : '—'}</b></div>
+                <div><span className="tiny muted">{L('التاجات', 'Tags')}</span><b>{tags.length ? tags.join(', ') : '—'}</b></div>
+                <div><span className="tiny muted">{L('التذكير', 'Reminder')}</span><b>{remindAt ? remindAt.replace('T', ' ') : '—'}</b></div>
+                <div><span className="tiny muted">{L('المهام في القايمة', 'Tasks in list')}</span><b>{(current && current.list.tasks ? current.list.tasks.length : 0)}</b></div>
+                <div><span className="tiny muted">{L('سبورة', 'Whiteboard')}</span><b>{wbImage ? L('فيها رسم', 'has drawing') : '—'}</b></div>
+              </div>
+            </div>
+          )}
+          {tab === 'task' && (<>
           <div className="qc-chips">
             <button className="qc-select" onClick={(e) => { e.stopPropagation(); setMenu(menu === 'list' ? null : 'list'); }}>
               <Icon name="list" size={14} />
@@ -162,6 +215,7 @@ export default function QuickCreate({ open, onClose, doc, lang, t, list, default
             <div className="qc-fields-label">{L('حقول', 'Fields')}</div>
             <button className="btn btn-sm">{L('+ إنشاء حقل جديد', '+ Create new field')}</button>
           </div>
+          </>)}
         </div>
 
         <div className="qc-foot">

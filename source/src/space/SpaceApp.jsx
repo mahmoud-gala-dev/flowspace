@@ -13,6 +13,7 @@ import { AutomationsModal, TableView, FieldsEditor, NotifPanel, Dashboard, Archi
 import { CU_THEMES, CU_LOCATION_COLORS, SPACE_ICONS, DEFAULT_THEME, applyTheme, resolveAppearance, themeName } from './themes';
 import TaskPanel from './TaskPanel';
 import QuickCreate from './QuickCreate';
+import { ChatView, ChannelsView, DmView, PlannerView, AiView, TeamsView } from './collab';
 
 export default function SpaceApp() {
   const [theme, setTheme] = useTheme();
@@ -508,6 +509,23 @@ export default function SpaceApp() {
             </button>
 
             <div className="rail-group">
+              <div className="rail-label"><span>{lang === 'ar' ? 'محادثات' : 'Chat'}</span></div>
+              {[['chat', lang === 'ar' ? 'محادثة' : 'Chat', 'comment'], ['channels', lang === 'ar' ? 'قنوات' : 'Channels', 'layers'], ['dms', lang === 'ar' ? 'رسايل مباشرة' : 'Direct messages', 'inbox']].map(([id, label, icon]) => (
+                <button key={id} className={cls('rail-item', sel.type === id && 'is-active')} onClick={() => { setSel({ type: id, listId: null }); setRailOpen(false); }}>
+                  <Icon name={icon} />{label}
+                </button>
+              ))}
+            </div>
+            <div className="rail-group">
+              <div className="rail-label"><span>{lang === 'ar' ? 'تخطيط' : 'Planning'}</span></div>
+              {[['planner', lang === 'ar' ? 'خطة الأسبوع' : 'Planner', 'calendar'], ['ai', lang === 'ar' ? 'المساعد' : 'AI', 'sparkle'], ['team', lang === 'ar' ? 'الفريق' : 'Teams', 'users']].map(([id, label, icon]) => (
+                <button key={id} className={cls('rail-item', sel.type === id && 'is-active')} onClick={() => { setSel({ type: id, listId: null }); setRailOpen(false); }}>
+                  <Icon name={icon} />{label}
+                </button>
+              ))}
+            </div>
+
+            <div className="rail-group">
               <div className="rail-label"><span>{t('workspace')}</span></div>
               {[['docs', t('docs'), 'file', (doc.docs || []).length], ['goals', t('goals'), 'target', (doc.goals || []).length], ['forms', t('forms'), 'form', (doc.forms || []).length], ['activity', lang === 'ar' ? 'سجل النشاط' : 'Activity', 'clock', 0], ['archive', lang === 'ar' ? 'الأرشيف' : 'Archive', 'archive', (doc.archive || []).length]].map(([id, label, icon, count]) => (
                 <button key={id} className={cls('rail-item', sel.type === id && 'is-active')}
@@ -636,7 +654,7 @@ export default function SpaceApp() {
                   {entry.folder ? <><span>{entry.folder.name}</span><Icon name="chevron" /></> : null}
                   <b>{list.name}</b>
                 </>
-              ) : <b>{sel.type === 'docs' ? t('docs') : sel.type === 'goals' ? t('goals') : sel.type === 'forms' ? t('forms') : sel.type === 'archive' ? (lang === 'ar' ? 'الأرشيف' : 'Archive') : t('home')}</b>}
+              ) : <b>{sel.type === 'docs' ? t('docs') : sel.type === 'goals' ? t('goals') : sel.type === 'forms' ? t('forms') : sel.type === 'archive' ? (lang === 'ar' ? 'الأرشيف' : 'Archive') : sel.type === 'chat' ? (lang === 'ar' ? 'محادثة' : 'Chat') : sel.type === 'channels' ? (lang === 'ar' ? 'قنوات' : 'Channels') : sel.type === 'dms' ? (lang === 'ar' ? 'رسايل مباشرة' : 'Direct messages') : sel.type === 'planner' ? (lang === 'ar' ? 'خطة الأسبوع' : 'Planner') : sel.type === 'ai' ? (lang === 'ar' ? 'المساعد' : 'AI') : sel.type === 'team' ? (lang === 'ar' ? 'الفريق' : 'Teams') : sel.type === 'inbox' ? (lang === 'ar' ? 'صندوق الوارد' : 'Inbox') : sel.type === 'activity' ? (lang === 'ar' ? 'سجل النشاط' : 'Activity') : t('home')}</b>}
             </div>
             <div className="topbar-spacer" />
             <button className="btn btn-ghost hide-mobile" onClick={undo} disabled={!canUndo} title={t('undo')}><Icon name="undo" size={15} /></button>
@@ -800,6 +818,12 @@ export default function SpaceApp() {
           {sel.type === 'goals' && <div className="view-scroll"><GoalsView doc={doc} update={update} lang={lang} t={t} /></div>}
           {sel.type === 'forms' && <div className="view-scroll"><FormsView doc={doc} update={update} lang={lang} t={t} toast={(m) => toasts.push(m)} /></div>}
           {sel.type === 'activity' && <div className="view-scroll"><ActivityView doc={doc} lang={lang} t={t} /></div>}
+          {sel.type === 'chat' && <div className="view-scroll"><ChatView doc={doc} update={update} lang={lang} /></div>}
+          {sel.type === 'channels' && <div className="view-scroll"><ChannelsView doc={doc} update={update} lang={lang} /></div>}
+          {sel.type === 'dms' && <div className="view-scroll"><DmView doc={doc} update={update} lang={lang} /></div>}
+          {sel.type === 'planner' && <div className="view-scroll"><PlannerView doc={doc} update={update} lang={lang} onOpenTask={(row) => openFromHome(row)} /></div>}
+          {sel.type === 'ai' && <div className="view-scroll"><AiView doc={doc} lang={lang} /></div>}
+          {sel.type === 'team' && <div className="view-scroll"><TeamsView doc={doc} update={update} lang={lang} /></div>}
           {sel.type === 'inbox' && <div className="view-scroll"><InboxView doc={doc} update={update} lang={lang} t={t}
             onOpenTask={(row) => { if (row && row.task && row.list) openFromHome(row); }} /></div>}
           {sel.type === 'archive' && <div className="view-scroll"><ArchiveView doc={doc} update={update} lang={lang} t={t} /></div>}
@@ -914,6 +938,27 @@ export default function SpaceApp() {
               </div>
             </div>
             <div>
+              <div className="label mb-2">{lang === 'ar' ? 'البيانات' : 'Data'}</div>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn btn-sm" onClick={() => {
+                  update(d => { const fresh = seedSpace(); Object.keys(d).forEach(k => { delete d[k]; }); Object.assign(d, fresh); });
+                  setThemesOpen(false);
+                  toasts.push(lang === 'ar' ? 'رجّعت البيانات التجريبية' : 'Demo data restored');
+                }}><Icon name="repeat" size={14} />{lang === 'ar' ? 'رجّع البيانات التجريبية' : 'Reset demo data'}</button>
+                <button className="btn btn-sm btn-danger" onClick={() => {
+                  update(d => {
+                    Object.keys(d).forEach(k => { delete d[k]; });
+                    Object.assign(d, {
+                      version: 1, counter: 0, spaces: [{ id: 'sp-' + Math.random().toString(36).slice(2, 8), name: lang === 'ar' ? 'مساحتي' : 'My space', color: '#7B68EE', folders: [], lists: [newList(lang === 'ar' ? 'قائمتي' : 'My list')] }],
+                      docs: [], goals: [], forms: [], archive: [], notifs: [], updatedAt: new Date().toISOString(),
+                    });
+                  });
+                  setThemesOpen(false); setSel({ type: 'home', listId: null });
+                  toasts.push(lang === 'ar' ? 'مسحت كل البيانات' : 'All data cleared');
+                }}><Icon name="trash" size={14} />{lang === 'ar' ? 'امسح كل البيانات' : 'Clear all data'}</button>
+              </div>
+            </div>
+            <div>
               <div className="label mb-2">{lang === 'ar' ? 'ساعات العمل' : 'Working hours'}</div>
               <div className="row" style={{ gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                 <div>
@@ -1020,6 +1065,7 @@ export default function SpaceApp() {
               patchTask(created.id, {
                 desc: draft.desc || '', due: draft.due || null, priority: draft.priority || null,
                 tags: draft.tags || [], remindAt: draft.remindAt || null,
+                whiteboard: draft.whiteboard || null, boardNote: draft.boardNote || '',
               });
               toasts.push(lang === 'ar' ? 'اتضافت المهمة' : 'Task created');
             }
