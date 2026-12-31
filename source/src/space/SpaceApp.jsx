@@ -32,6 +32,7 @@ export default function SpaceApp() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(() => localStorage.getItem('cu-rail') === '1');
+  const [bannerHidden, setBannerHidden] = useState(() => localStorage.getItem('cu-banner') === '1');
   const [collapsed, setCollapsed] = useState({});
   const [nameDialog, setNameDialog] = useState(null);
   const [statusDialog, setStatusDialog] = useState(null);
@@ -327,6 +328,35 @@ export default function SpaceApp() {
   return (
     <I18nProvider lang={lang} setLang={setLang} t={t}>
       <div className="app">
+        <header className="appbar">
+          <div className="appbar-brand">
+            <span className="appbar-logo">F</span>
+            <span className="appbar-name">{t('app_space')}</span>
+            <Icon name="chevronDown" size={13} />
+          </div>
+          <nav className="appbar-nav">
+            {[['home', t('home'), 'home'], ['docs', t('docs'), 'file'], ['goals', t('goals'), 'target'], ['forms', t('forms'), 'form']].map(([id, label, icon]) => (
+              <button key={id} className={cls('appbar-tab', sel.type === id && 'is-active')}
+                onClick={() => { setSel({ type: id, listId: null }); setRailOpen(false); }}>
+                <Icon name={icon} size={15} />{label}
+              </button>
+            ))}
+          </nav>
+          <button className="appbar-search" onClick={() => setPaletteOpen(true)}>
+            <Icon name="search" size={15} />
+            <span className="appbar-search-text">{t('search_all')}</span>
+            <span className="kbd">Ctrl K</span>
+          </button>
+          <div className="topbar-spacer" />
+          <ThemeToggle theme={theme} setTheme={setTheme} lang={lang} />
+          <LangToggle lang={lang} setLang={setLang} />
+          <button className="icon-btn appbar-icon bell" title={lang === 'ar' ? 'الإشعارات' : 'Notifications'} onClick={() => setNotifOpen(true)}>
+            <Icon name="bell" />
+            {(doc.notifs || []).filter(n => !n.read).length > 0 && <span className="bell-dot">{(doc.notifs || []).filter(n => !n.read).length}</span>}
+          </button>
+          <button className="appbar-avatar" title={t('themes_title')} onClick={() => setThemesOpen(true)}>{lang === 'ar' ? 'م' : 'M'}</button>
+        </header>
+        <div className="app-body">
         <aside className={cls('rail', railOpen && 'is-open', railCollapsed && 'is-collapsed')}>
           <div className="rail-head">
             <div className="rail-logo">F</div>
@@ -476,25 +506,19 @@ export default function SpaceApp() {
               ) : <b>{sel.type === 'docs' ? t('docs') : sel.type === 'goals' ? t('goals') : sel.type === 'forms' ? t('forms') : t('home')}</b>}
             </div>
             <div className="topbar-spacer" />
-            <button className="icon-btn" onClick={() => setPaletteOpen(true)} title={t('search')}><Icon name="search" /></button>
             <button className="btn btn-ghost hide-mobile" onClick={undo} disabled={!canUndo} title={t('undo')}><Icon name="undo" size={15} /></button>
             <button className="btn btn-ghost hide-mobile" onClick={redo} disabled={!canRedo} title={t('redo')}><Icon name="redo" size={15} /></button>
-            <button className="btn btn-primary btn-sm" onClick={() => {
-              if (!list) { const first = allLists(doc)[0]; setNewTaskDraft({ title: '', listId: first ? first.list.id : '' }); return; }
-              const created = addTask(list.id, lang === 'ar' ? 'مهمة جديدة' : 'New task', list.statuses[0].id);
-              if (created) setOpenTaskId(created.id);
-            }}><Icon name="plus" size={15} />{t('new_task')}</button>
-            <ThemeToggle theme={theme} setTheme={setTheme} lang={lang} />
-            <LangToggle lang={lang} setLang={setLang} />
-            <button className="icon-btn bell" title={lang === 'ar' ? 'الإشعارات' : 'Notifications'} onClick={() => setNotifOpen(true)}>
-              <Icon name="bell" />
-              {(doc.notifs || []).filter(n => !n.read).length > 0 && <span className="bell-dot">{(doc.notifs || []).filter(n => !n.read).length}</span>}
-            </button>
-            <button className="avatar" title={t('themes_title')} onClick={() => setThemesOpen(true)}>م</button>
           </div>
 
           {entry && (
             <>
+              <div className="space-head">
+                <span className="space-avatar" style={{ background: entry.space.color }}>{(entry.space.name || 'F').trim().charAt(0)}</span>
+                <div className="space-head-text">
+                  <h1>{entry.space.name}</h1>
+                  <div className="space-head-sub">{entry.folder ? entry.folder.name + ' · ' : ''}{list.name}</div>
+                </div>
+              </div>
               <div className="tabs">
                 {[['list', t('list_view'), 'list'], ['board', t('board_view'), 'board'], ['table', (lang === 'ar' ? 'جدول' : 'Table'), 'list'], ['dash', (lang === 'ar' ? 'لوحة' : 'Dashboard'), 'chart'], ['calendar', t('calendar_view'), 'calendar'], ['gantt', t('timeline'), 'arrowDown']].map(([id, label, icon]) => (
                   <button key={id} className={cls('tab', view === id && 'is-active')} onClick={() => setView(id)}>
@@ -506,6 +530,12 @@ export default function SpaceApp() {
                 <button className="icon-btn" title={t('statuses')} onClick={() => setStatusDialog(list.id)}><Icon name="settings" /></button>
               </div>
               <div className="toolbar">
+                <button className="btn btn-primary btn-sm toolbar-new" onClick={() => {
+                  if (!list) { const first = allLists(doc)[0]; setNewTaskDraft({ title: '', listId: first ? first.list.id : '' }); return; }
+                  const created = addTask(list.id, lang === 'ar' ? 'مهمة جديدة' : 'New task', list.statuses[0].id);
+                  if (created) setOpenTaskId(created.id);
+                }}><Icon name="plus" size={15} />{t('new_task')}</button>
+                <span className="toolbar-sep" />
                 <button className="tool-btn" onClick={(e) => menu.open(e, [
                   { label: t('group_by') },
                   ...[['status', t('by_status')], ['priority', t('by_priority')], ['due', t('by_due')], ['tag', t('by_tag')], ['none', t('no_group')]].map(([id, label]) => ({
@@ -529,6 +559,16 @@ export default function SpaceApp() {
                 <div className="topbar-spacer" />
                 <span className="tiny muted">{list.tasks.length} {t('task_count')}</span>
               </div>
+              {!bannerHidden && (
+                <div className="promo-banner">
+                  <Icon name="bell" size={15} />
+                  <span className="promo-text">{lang === 'ar' ? 'بياناتك محفوظة في المتصفح ده بس — خد نسخة احتياطية عشان متضيعش.' : 'Your data lives in this browser only — keep a backup so it is safe.'}</span>
+                  <button className="btn btn-sm promo-btn" onClick={() => { downloadJSON(doc, 'flowspace-backup.json'); toasts.push(t('export_done')); }}>
+                    <Icon name="download" size={13} />{t('export_json')}
+                  </button>
+                  <button className="icon-btn promo-x" title={t('close')} onClick={() => { setBannerHidden(true); localStorage.setItem('cu-banner', '1'); }}><Icon name="x" size={13} /></button>
+                </div>
+              )}
               <div className="view-scroll">
                 {view === 'list' && <ListView entry={entry} t={t} lang={lang} groupBy={groupBy} sortBy={sortBy} hideDone={hideDone}
                   prioFilter={prioFilter} dnd={dnd} menu={menu}
@@ -595,6 +635,7 @@ export default function SpaceApp() {
         {sel.type === 'docs' && <div className="view-scroll"><DocsView doc={doc} update={update} lang={lang} t={t} /></div>}
         {sel.type === 'goals' && <div className="view-scroll"><GoalsView doc={doc} update={update} lang={lang} t={t} /></div>}
         {sel.type === 'forms' && <div className="view-scroll"><FormsView doc={doc} update={update} lang={lang} t={t} toast={(m) => toasts.push(m)} /></div>}
+        </div>
 
         {openTask && list && (
           <TaskPanel task={openTask} list={list} space={entry?.space} folder={entry?.folder}

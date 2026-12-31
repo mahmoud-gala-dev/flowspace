@@ -53,6 +53,10 @@ const P = {
   play: 'M7 5l12 7-12 7z',
   stop: 'M7 7h10v10H7z',
   repeat: 'M4 10V8a4 4 0 014-4h9M17 4l3 3-3 3M20 14v2a4 4 0 01-4 4H7M7 20l-3-3 3-3',
+  bell: 'M12 3a5 5 0 00-5 5v4l-2 3h14l-2-3V8a5 5 0 00-5-5zM10 20a2 2 0 004 0',
+  chart: 'M4 20V11M10 20V4M16 20v-6M2 20h20',
+  columns: 'M4 5h16v14H4zM10 5v14M16 5v14',
+  filterList: 'M4 6h16M7 12h10M10 18h4',
 };
 
 export function Icon({ name, size = 18, className = '', style }) {

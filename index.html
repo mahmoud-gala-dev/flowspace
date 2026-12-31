@@ -10,10 +10,60 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237B68EE'/%3E%3Cpath d='M9 22V10h3.6l3.4 6 3.4-6H23v12h-3v-7l-2.6 4.4h-2.8L12 15v7z' fill='white'/%3E%3C/svg%3E" />
+    <script>
+      /* paint the saved language and theme before the app boots, so nothing flashes */
+      (function () {
+        try {
+          var t = localStorage.getItem('flow-theme') || 'light';
+          var l = localStorage.getItem('flow-lang') || 'ar';
+          document.documentElement.setAttribute('data-theme', t);
+          document.documentElement.setAttribute('data-appearance', t);
+          document.documentElement.setAttribute('lang', l);
+          document.documentElement.setAttribute('dir', l === 'ar' ? 'rtl' : 'ltr');
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      /* splash: shows while the app boots, fades out when it is ready */
+      #splash {
+        position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
+        background: radial-gradient(1100px 620px at 50% -8%, #9B8CFF 0%, #6C5CE7 46%, #453AA8 100%);
+        color: #fff; font-family: "Cairo", "Inter", system-ui, sans-serif;
+        transition: opacity .45s ease, visibility .45s ease;
+      }
+      html[data-theme="dark"] #splash { background: radial-gradient(1100px 620px at 50% -8%, #7B68EE 0%, #4B3FA8 42%, #1B1F23 100%); }
+      #splash.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+      #splash .sp-inner { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+      #splash .sp-logo {
+        width: 66px; height: 66px; border-radius: 18px; display: grid; place-items: center;
+        background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.34);
+        font-size: 30px; font-weight: 800; letter-spacing: -.02em; box-shadow: 0 14px 44px rgba(0,0,0,.28);
+      }
+      #splash .sp-name { font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
+      #splash .sp-tag { font-size: 13px; opacity: .88; }
+      #splash .sp-bar { width: 152px; height: 3px; border-radius: 99px; background: rgba(255,255,255,.26); overflow: hidden; margin-top: 8px; }
+      #splash .sp-bar i { display: block; width: 42%; height: 100%; border-radius: 99px; background: #fff; animation: sp-slide 1.15s ease-in-out infinite; }
+      @keyframes sp-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+      html[dir="rtl"] #splash .sp-bar i { animation-name: sp-slide-rtl; }
+      @keyframes sp-slide-rtl { 0% { transform: translateX(110%); } 100% { transform: translateX(-260%); } }
+      html[dir="rtl"] #splash .sp-en, html[dir="ltr"] #splash .sp-ar { display: none; }
+      @media (prefers-reduced-motion: reduce) {
+        #splash { transition: none; }
+        #splash .sp-bar i { animation: none; width: 100%; opacity: .55; }
+      }
+    </style>
     <script type="module" src="./app.js"></script>
     <link rel="stylesheet" href="./app.css" />
   </head>
   <body>
+    <div id="splash" role="status" aria-live="polite">
+      <div class="sp-inner">
+        <div class="sp-logo">F</div>
+        <div class="sp-name">Flowspace</div>
+        <div class="sp-tag"><span class="sp-ar">مساحات ومهام وعروض</span><span class="sp-en">Spaces, tasks and views</span></div>
+        <div class="sp-bar"><i></i></div>
+      </div>
+    </div>
     <div id="root"></div>
   </body>
 </html>

@@ -23,8 +23,9 @@ export function ListView({ entry, t, lang, groupBy, sortBy, hideDone, prioFilter
         <span />
         <span>{t('task_title')}</span>
         <span className="hide-sm">{t('status')}</span>
-        <span className="hide-sm">{t('priority')}</span>
+        <span className="hide-sm">{t('assignee')}</span>
         <span className="hide-sm">{t('due')}</span>
+        <span className="hide-sm">{t('priority')}</span>
         <span className="hide-sm">{t('tags')}</span>
         <span />
       </div>
@@ -332,11 +333,15 @@ function TaskRow({ task, list, t, lang, menu, hideStatus, onOpen, onPatch, onBeg
           <span className="status-pill" style={{ background: st.color }}><span className="dot" />{st.name[lang] || st.name.ar}</span>
         </div>
       )}
-      <div className="task-cell hide-sm">
-        {task.priority ? <span className="ico" style={{ color: prioColor(task.priority) }}><Icon name="flag" size={13} />{t(task.priority)}</span> : <span className="muted">—</span>}
+      <div className="task-cell hide-sm task-assignee">
+        <span className="avatar avatar-xs">{lang === 'ar' ? 'م' : 'M'}</span>
+        <span>{t('me')}</span>
       </div>
       <div className={cls('task-cell hide-sm', overdue && 'overdue')}>
         {task.due ? <><Icon name="calendar" size={13} />{fmtDate(task.due, lang)}</> : <span className="muted">—</span>}
+      </div>
+      <div className="task-cell hide-sm">
+        {task.priority ? <span className="ico" style={{ color: prioColor(task.priority) }}><Icon name="flag" size={13} />{t(task.priority)}</span> : <span className="muted">—</span>}
       </div>
       <div className="task-cell hide-sm">
         {(task.tags || []).slice(0, 2).map(tag => <span key={tag} className="tag">{tag}</span>)}
