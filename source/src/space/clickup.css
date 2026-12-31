@@ -821,3 +821,5 @@ button.avatar { border: 0; cursor: pointer; }
 .task-cell { white-space: nowrap; }
 .task-row { grid-template-columns: 30px minmax(0, 1fr) 128px 92px 104px 96px 34px; }
 .task-cell .prio-pill, .task-cell .status-pill { white-space: nowrap; }
+.task-cell .ico { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; white-space: nowrap; }
+.task-cell .ico svg { flex: 0 0 auto; }
