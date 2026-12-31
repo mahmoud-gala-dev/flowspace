@@ -630,11 +630,10 @@ export default function SpaceApp() {
               </div>
             </div>
           )}
+          {sel.type === 'docs' && <div className="view-scroll"><DocsView doc={doc} update={update} lang={lang} t={t} /></div>}
+          {sel.type === 'goals' && <div className="view-scroll"><GoalsView doc={doc} update={update} lang={lang} t={t} /></div>}
+          {sel.type === 'forms' && <div className="view-scroll"><FormsView doc={doc} update={update} lang={lang} t={t} toast={(m) => toasts.push(m)} /></div>}
         </main>
-
-        {sel.type === 'docs' && <div className="view-scroll"><DocsView doc={doc} update={update} lang={lang} t={t} /></div>}
-        {sel.type === 'goals' && <div className="view-scroll"><GoalsView doc={doc} update={update} lang={lang} t={t} /></div>}
-        {sel.type === 'forms' && <div className="view-scroll"><FormsView doc={doc} update={update} lang={lang} t={t} toast={(m) => toasts.push(m)} /></div>}
         </div>
 
         {openTask && list && (
