@@ -1070,3 +1070,25 @@ textarea.input { height: auto; min-height: 76px; padding: 8px 10px; line-height:
 .integ-repos { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow: auto; }
 .integ-repo { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; }
 .integ-repo-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 700; }
+/* custom field editor */
+.fd-editor { display: flex; flex-direction: column; gap: 6px; padding: 12px; overflow: auto; }
+.fd-label { font-size: 11.5px; font-weight: 700; color: var(--text-3); margin-top: 4px; }
+.fd-options { display: flex; flex-direction: column; gap: 6px; }
+.fd-opt-row { display: flex; align-items: center; gap: 6px; }
+.fd-opt-color { width: 22px; height: 22px; flex: 0 0 auto; border: 0; border-radius: 6px; cursor: pointer; }
+.fd-required { display: flex; align-items: center; gap: 7px; font-size: 12.5px; margin-top: 6px; }
+.fd-editor-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.fd-danger { color: #ef4444; }
+.fd-row-actions { display: flex; align-items: center; gap: 2px; }
+.fd-mini { width: 22px; height: 22px; }
+.fd-mini svg { transform: rotate(90deg); }
+.fd-flip svg { transform: rotate(-90deg); }
+/* custom field values in the panel */
+.pf-req { color: #ef4444; }
+.pf-textarea { min-height: 64px; padding: 7px 9px; height: auto; line-height: 1.55; }
+.pf-rating, .cell-rating { display: flex; align-items: center; gap: 2px; }
+.pf-star, .cell-star { display: inline-grid; place-items: center; border: 0; background: transparent; color: var(--text-3); cursor: pointer; padding: 2px; }
+.pf-star.is-on, .cell-star.is-on { color: #f59e0b; }
+.pf-star.is-on svg { fill: #f59e0b; }
+.pf-multi, .cell-multi { display: flex; flex-wrap: wrap; gap: 5px; }
+.pf-opt-chip, .cell-chip { height: 24px; padding: 0 9px; border: 1px solid var(--border); border-radius: 999px; background: transparent; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; }

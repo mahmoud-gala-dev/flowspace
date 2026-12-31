@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { FIELD_TYPES, OPTION_COLORS, typeLabel, normOptions } from './fields';
 import { Icon, cls, Modal, Checkbox } from '../shared/ui';
 import { statusOf, isClosed, PRIORITIES } from './seed';
 import { uid, fmtDate, todayISO } from '../shared/store';
@@ -110,6 +111,9 @@ export function TableView({ entry, t, lang, onOpen, onPatch, sortBy }) {
             <th style={{ width: 120 }}>{t('due')}</th>
             <th style={{ width: 150 }}>{t('tags')}</th>
             <th style={{ width: 70 }}>{L('تقدير', 'Est.')}</th>
+            {(list.customFields || []).filter(f => !(list.hiddenFields || []).includes(f.id)).map(f => (
+              <th key={f.id} style={{ width: 150 }}>{f.name[lang] || f.name.ar}{f.required ? <span className="pf-req"> *</span> : null}</th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -143,6 +147,53 @@ export function TableView({ entry, t, lang, onOpen, onPatch, sortBy }) {
                   <input className="cell-input" type="number" min="0" step="0.5" value={task.estimate ?? ''}
                     onChange={e => onPatch(task, { estimate: e.target.value ? Number(e.target.value) : null })} />
                 </td>
+                {(list.customFields || []).filter(f => !(list.hiddenFields || []).includes(f.id)).map(f => {
+                  const v = (task.fields || {})[f.id];
+                  const set = (nv) => onPatch(task, { fields: { ...(task.fields || {}), [f.id]: nv } });
+                  const opts = normOptions(f);
+                  if (f.type === 'checkbox') return <td key={f.id}><input type="checkbox" checked={!!v} onChange={e => set(e.target.checked)} /></td>;
+                  if (f.type === 'dropdown') return (
+                    <td key={f.id}>
+                      <select className="cell-select" value={v || ''} onChange={e => set(e.target.value)}>
+                        <option value="">—</option>
+                        {opts.map(o => <option key={o.id} value={o.id}>{o.label[lang] || o.label.ar}</option>)}
+                      </select>
+                    </td>
+                  );
+                  if (f.type === 'labels') {
+                    const arr = Array.isArray(v) ? v : [];
+                    return (
+                      <td key={f.id}>
+                        <div className="cell-multi">
+                          {opts.map(o => {
+                            const on = arr.includes(o.id) || arr.includes(o.label.ar);
+                            return (
+                              <button key={o.id} className={cls('cell-chip', on && 'is-on')} style={on ? { background: o.color, borderColor: o.color, color: '#fff' } : { borderColor: o.color, color: o.color }}
+                                onClick={() => set(on ? arr.filter(x => x !== o.id && x !== o.label.ar) : [...arr, o.id])}>{o.label[lang] || o.label.ar}</button>
+                            );
+                          })}
+                        </div>
+                      </td>
+                    );
+                  }
+                  if (f.type === 'rating') return (
+                    <td key={f.id}>
+                      <div className="cell-rating">
+                        {[1, 2, 3, 4, 5].map(n => (
+                          <button key={n} className={cls('cell-star', (v || 0) >= n && 'is-on')} onClick={() => set((v || 0) === n ? 0 : n)}><Icon name="star" size={12} /></button>
+                        ))}
+                      </div>
+                    </td>
+                  );
+                  return (
+                    <td key={f.id}>
+                      <input className="cell-input"
+                        type={f.type === 'number' || f.type === 'money' ? 'number' : f.type === 'date' ? 'date' : f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : f.type === 'phone' ? 'tel' : 'text'}
+                        value={v ?? ''}
+                        onChange={e => set(f.type === 'number' || f.type === 'money' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value)} />
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}
@@ -606,8 +657,7 @@ export function FieldsDrawer({ open, onClose, list, update, lang, t }) {
   const L = (ar, en) => (lang === 'ar' ? ar : en);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('existing');
-  const [name, setName] = useState('');
-  const [type, setType] = useState('text');
+  const [editing, setEditing] = useState(null); // field object being created/edited
   const fields = (list && list.customFields) || [];
   const setFields = (next) => update(d => {
     const found = (d.spaces || []).flatMap(sp => [...(sp.lists || []), ...(sp.folders || []).flatMap(f => f.lists || [])]).find(l => l.id === list.id);
@@ -627,6 +677,7 @@ export function FieldsDrawer({ open, onClose, list, update, lang, t }) {
   const rows = [...base.map(f => ({ ...f, custom: false })), ...fields.map(f => ({ id: f.id, label: f.name[lang] || f.name.ar, type: f.type, custom: true }))]
     .filter(f => !q || f.label.toLowerCase().includes(q.toLowerCase()));
   const shownCount = [...base, ...fields].length - hidden.length;
+
   const toggle = (f) => {
     if (f.locked) return;
     update(d => {
@@ -636,12 +687,46 @@ export function FieldsDrawer({ open, onClose, list, update, lang, t }) {
       found.hiddenFields = found.hiddenFields.includes(f.id) ? found.hiddenFields.filter(x => x !== f.id) : [...found.hiddenFields, f.id];
     });
   };
+
+  const startNew = () => { setEditing({ id: 'cf' + Math.random().toString(36).slice(2, 9), name: { ar: '', en: '' }, type: 'text', required: false, options: [] }); setTab('new'); };
+  const startEdit = (f) => {
+    const src = fields.find(x => x.id === f.id);
+    if (!src) return;
+    setEditing(JSON.parse(JSON.stringify({ ...src, options: normOptions(src) })));
+    setTab('new');
+  };
+  const saveEditing = () => {
+    if (!editing) return;
+    const nm = (editing.name[lang] || editing.name.ar || editing.name.en || '').trim();
+    if (!nm) return;
+    const clean = {
+      ...editing,
+      name: { ar: (editing.name.ar || nm).trim(), en: (editing.name.en || editing.name.ar || nm).trim() },
+      options: (editing.type === 'dropdown' || editing.type === 'labels')
+        ? normOptions(editing).filter(o => (o.label.ar || o.label.en || '').trim())
+        : undefined,
+    };
+    const exists = fields.some(x => x.id === clean.id);
+    setFields(exists ? fields.map(x => (x.id === clean.id ? clean : x)) : [...fields, clean]);
+    setEditing(null);
+    setTab('existing');
+  };
+  const removeField = (id) => setFields(fields.filter(x => x.id !== id));
+  const moveField = (id, dir) => {
+    const i = fields.findIndex(x => x.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= fields.length) return;
+    const next = fields.slice();
+    const tmp = next[i]; next[i] = next[j]; next[j] = tmp;
+    setFields(next);
+  };
+
   return (
     <aside className="fields-drawer">
       <div className="fd-head">
         <b>{L('حقول', 'Fields')}</b>
         <div className="grow" />
-        <button className="icon-btn" title={t('themes_title')}><Icon name="settings" size={15} /></button>
+        <button className="icon-btn" title={L('حقل جديد', 'New field')} onClick={startNew}><Icon name="plus" size={15} /></button>
         <button className="icon-btn" title={t('close')} onClick={onClose}><Icon name="x" size={15} /></button>
       </div>
       <div className="fd-search">
@@ -649,24 +734,66 @@ export function FieldsDrawer({ open, onClose, list, update, lang, t }) {
         <input className="fd-search-input" value={q} onChange={e => setQ(e.target.value)} placeholder={L('ابحث في حقول المهمة', 'Search Task Fields')} />
       </div>
       <div className="fd-tabs">
-        <button className={cls('fd-tab', tab === 'new' && 'is-active')} onClick={() => setTab('new')}>{L('إنشاء جديد', 'Create new')}</button>
-        <button className={cls('fd-tab', tab === 'existing' && 'is-active')} onClick={() => setTab('existing')}>{L('إضافة موجود', 'Add existing')}</button>
+        <button className={cls('fd-tab', tab === 'new' && 'is-active')} onClick={() => (editing ? setTab('new') : startNew())}>{L('إنشاء جديد', 'Create new')}</button>
+        <button className={cls('fd-tab', tab === 'existing' && 'is-active')} onClick={() => { setEditing(null); setTab('existing'); }}>{L('إضافة موجود', 'Add existing')}</button>
       </div>
-      {tab === 'new' ? (
-        <div className="fd-body">
-          <input className="input input-sm" placeholder={L('اسم الحقل', 'Field name')} value={name} onChange={e => setName(e.target.value)} />
-          <select className="select input-sm" value={type} onChange={e => setType(e.target.value)}>
-            <option value="text">{L('نص', 'Text')}</option>
-            <option value="number">{L('رقم', 'Number')}</option>
-            <option value="dropdown">{L('قائمة', 'Dropdown')}</option>
-            <option value="date">{L('تاريخ', 'Date')}</option>
-            <option value="checkbox">{L('صح/خطأ', 'Checkbox')}</option>
+
+      {tab === 'new' && editing ? (
+        <div className="fd-body fd-editor">
+          <label className="fd-label">{L('اسم الحقل', 'Field name')}</label>
+          <input className="input input-sm" value={editing.name[lang] || editing.name.ar} placeholder={L('مثال: رقم العميل', 'e.g. Client number')}
+            onChange={e => setEditing({ ...editing, name: { ...editing.name, [lang]: e.target.value, [(lang === 'ar' ? 'en' : 'ar')]: editing.name[lang === 'ar' ? 'en' : 'ar'] || e.target.value } })} />
+
+          <label className="fd-label">{L('النوع', 'Type')}</label>
+          <select className="select input-sm" value={editing.type}
+            onChange={e => {
+              const type = e.target.value;
+              setEditing({ ...editing, type, options: (type === 'dropdown' || type === 'labels') ? (editing.options && editing.options.length ? editing.options : [{ id: 'op1', label: { ar: '', en: '' }, color: OPTION_COLORS[0] }]) : editing.options });
+            }}>
+            {FIELD_TYPES.map(ft => <option key={ft.id} value={ft.id}>{lang === 'ar' ? ft.ar : ft.en}</option>)}
           </select>
-          <button className="btn btn-primary btn-sm" onClick={() => {
-            if (!name.trim()) return;
-            setFields([...fields, { id: uid('cf'), name: { ar: name.trim(), en: name.trim() }, type, options: type === 'dropdown' ? ['A', 'B', 'C'] : undefined }]);
-            setName(''); setTab('existing');
-          }}><Icon name="plus" size={14} />{L('إنشاء حقل', 'Create field')}</button>
+
+          {(editing.type === 'dropdown' || editing.type === 'labels') && (
+            <div className="fd-options">
+              <label className="fd-label">{L('الخيارات وألوانها', 'Options and colors')}</label>
+              {normOptions(editing).map((o, i) => (
+                <div key={o.id} className="fd-opt-row">
+                  <button className="fd-opt-color" style={{ background: o.color }} title={L('غيّر اللون', 'Change color')}
+                    onClick={() => {
+                      const next = normOptions(editing);
+                      const ci = OPTION_COLORS.indexOf(o.color);
+                      next[i].color = OPTION_COLORS[(ci + 1) % OPTION_COLORS.length];
+                      setEditing({ ...editing, options: next });
+                    }} />
+                  <input className="input input-sm grow" value={o.label[lang] || o.label.ar} placeholder={L('اسم الخيار', 'Option name')}
+                    onChange={e => {
+                      const next = normOptions(editing);
+                      next[i].label = { ...next[i].label, [lang]: e.target.value };
+                      if (!next[i].label.ar && !next[i].label.en) next[i].label.ar = e.target.value;
+                      setEditing({ ...editing, options: next });
+                    }} />
+                  <button className="icon-btn" style={{ width: 24, height: 24 }} title={L('احذف الخيار', 'Delete option')}
+                    onClick={() => setEditing({ ...editing, options: normOptions(editing).filter((_, k) => k !== i) })}><Icon name="x" size={12} /></button>
+                </div>
+              ))}
+              <button className="btn btn-sm" onClick={() => setEditing({ ...editing, options: [...normOptions(editing), { id: 'op' + Math.random().toString(36).slice(2, 7), label: { ar: '', en: '' }, color: OPTION_COLORS[normOptions(editing).length % OPTION_COLORS.length] }] })}>
+                <Icon name="plus" size={13} />{L('خيار جديد', 'Add option')}
+              </button>
+            </div>
+          )}
+
+          <label className="fd-required">
+            <input type="checkbox" checked={!!editing.required} onChange={e => setEditing({ ...editing, required: e.target.checked })} />
+            {L('حقل مطلوب', 'Required field')}
+          </label>
+
+          <div className="fd-editor-actions">
+            <button className="btn btn-primary btn-sm" onClick={saveEditing}><Icon name="check" size={13} />{L('حفظ الحقل', 'Save field')}</button>
+            <button className="btn btn-sm" onClick={() => { setEditing(null); setTab('existing'); }}>{L('إلغاء', 'Cancel')}</button>
+            {fields.some(x => x.id === editing.id) && (
+              <button className="btn btn-sm fd-danger" onClick={() => { removeField(editing.id); setEditing(null); setTab('existing'); }}><Icon name="trash" size={13} />{L('احذف', 'Delete')}</button>
+            )}
+          </div>
         </div>
       ) : (
         <>
@@ -678,7 +805,14 @@ export function FieldsDrawer({ open, onClose, list, update, lang, t }) {
                 <div key={f.id} className="fd-row">
                   <span className="fd-aa">{f.custom ? 'Aa' : '≡'}</span>
                   <span className="fd-name truncate">{f.label}</span>
-                  <span className="fd-type">{f.type}</span>
+                  <span className="fd-type">{f.custom ? typeLabel(f.type, lang) : f.type}</span>
+                  {f.custom && (
+                    <span className="fd-row-actions">
+                      <button className="icon-btn fd-mini" title={L('لأعلى', 'Move up')} onClick={() => moveField(f.id, -1)}><Icon name="chevron" size={12} /></button>
+                      <button className="icon-btn fd-mini fd-flip" title={L('لأسفل', 'Move down')} onClick={() => moveField(f.id, 1)}><Icon name="chevron" size={12} /></button>
+                      <button className="icon-btn fd-mini" title={L('تعديل', 'Edit')} onClick={() => startEdit(f)}><Icon name="edit" size={12} /></button>
+                    </span>
+                  )}
                   <button className={cls('fd-toggle', on && 'is-on')} disabled={f.locked} onClick={() => toggle(f)} title={f.locked ? L('مقفول', 'Locked') : ''}>
                     <span />
                   </button>

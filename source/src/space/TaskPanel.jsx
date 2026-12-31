@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { normOptions, typeIcon } from './fields';
 import { labelStyle, cbModeOn, setCbMode, LABEL_SWATCHES } from './labels';
 import { Icon, cls, Checkbox, Progress } from '../shared/ui';
 import { PRIORITIES, statusOf, isClosed, totalTracked, fmtClock, nextOccurrenceISO } from './seed';
@@ -502,30 +503,70 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
                 <div className="pf-sub-head"><Icon name="settings" size={14} /><h4>{L('حقول مخصصة', 'Custom fields')}</h4></div>
                 <p className="pf-section-hint">{L('حقول خاصة بالقايمة دي بس.', 'Extra fields that belong to this list only.')}</p>
                 <div className="pf-grid">
-                  {list.customFields.map(f => (
-                    <Field key={f.id} label={f.name[lang] || f.name.ar}>
-                      {f.type === 'checkbox' ? (
-                        <label className="pf-check-line">
-                          <input type="checkbox" checked={!!(task.fields || {})[f.id]}
-                            onChange={e => onPatch({ fields: { ...(task.fields || {}), [f.id]: e.target.checked } }, { noHistory: true })} />
-                          <span className="small">{(task.fields || {})[f.id] ? L('تم', 'Yes') : L('لأ', 'No')}</span>
-                        </label>
-                      ) : f.type === 'dropdown' ? (
-                        <select className="select" value={(task.fields || {})[f.id] || ''}
-                          onChange={e => onPatch({ fields: { ...(task.fields || {}), [f.id]: e.target.value } }, { noHistory: true })}>
-                          <option value="">—</option>
-                          {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
-                        </select>
-                      ) : (
-                        <input className="input" type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
-                          value={(task.fields || {})[f.id] ?? ''}
-                          onChange={e => onPatch({ fields: { ...(task.fields || {}), [f.id]: f.type === 'number' ? Number(e.target.value) : e.target.value } }, { noHistory: true })} />
-                      )}
-                    </Field>
-                  ))}
+                  {list.customFields.filter(f => !(list.hiddenFields || []).includes(f.id)).map(f => {
+                    const val = (task.fields || {})[f.id];
+                    const set = (v) => onPatch({ fields: { ...(task.fields || {}), [f.id]: v } }, { noHistory: true });
+                    const opts = normOptions(f);
+                    const label = (
+                      <>{f.name[lang] || f.name.ar}{f.required ? <span className="pf-req"> *</span> : null}</>
+                    );
+                    return (
+                      <Field key={f.id} icon={typeIcon(f.type)} label={label}>
+                        {f.type === 'checkbox' ? (
+                          <label className="pf-check-line">
+                            <input type="checkbox" checked={!!val} onChange={e => set(e.target.checked)} />
+                            <span className="small">{val ? L('تم', 'Yes') : L('لأ', 'No')}</span>
+                          </label>
+                        ) : f.type === 'rating' ? (
+                          <div className="pf-rating">
+                            {[1, 2, 3, 4, 5].map(n => (
+                              <button key={n} className={cls('pf-star', (val || 0) >= n && 'is-on')} onClick={() => set((val || 0) === n ? 0 : n)} title={String(n)}>
+                                <Icon name="star" size={15} />
+                              </button>
+                            ))}
+                          </div>
+                        ) : f.type === 'dropdown' ? (
+                          <select className="select" value={val || ''} onChange={e => set(e.target.value)}>
+                            <option value="">—</option>
+                            {opts.map(o => <option key={o.id} value={o.id}>{o.label[lang] || o.label.ar}</option>)}
+                          </select>
+                        ) : f.type === 'labels' ? (
+                          <div className="pf-multi">
+                            {opts.map(o => {
+                              const arr = Array.isArray(val) ? val : [];
+                              const on = arr.includes(o.id) || arr.includes(o.label.ar);
+                              return (
+                                <button key={o.id} className={cls('pf-opt-chip', on && 'is-on')}
+                                  style={on ? { background: o.color, borderColor: o.color, color: '#fff' } : { borderColor: o.color, color: o.color }}
+                                  onClick={() => set(on ? arr.filter(x => x !== o.id && x !== o.label.ar) : [...arr, o.id])}>
+                                  {o.label[lang] || o.label.ar}
+                                </button>
+                              );
+                            })}
+                            {!opts.length ? <span className="pf-empty-line">{L('مفيش خيارات', 'No options')}</span> : null}
+                          </div>
+                        ) : f.type === 'longtext' ? (
+                          <textarea className="input pf-textarea" rows={3} value={val || ''} onChange={e => set(e.target.value)} />
+                        ) : f.type === 'date' ? (
+                          <DateField value={val || null} lang={lang} onChange={set} placeholder={L('اختار تاريخ', 'Pick a date')} ariaLabel={f.name[lang] || f.name.ar} />
+                        ) : f.type === 'money' ? (
+                          <div className="pf-suffixed">
+                            <input className="input" type="number" step="0.01" value={val ?? ''} onChange={e => set(e.target.value === '' ? '' : Number(e.target.value))} />
+                            <span className="pf-suffix">{L('ج.م', 'EGP')}</span>
+                          </div>
+                        ) : (
+                          <input className="input"
+                            type={f.type === 'number' ? 'number' : f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : f.type === 'phone' ? 'tel' : 'text'}
+                            value={val ?? ''}
+                            onChange={e => set(f.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value)} />
+                        )}
+                      </Field>
+                    );
+                  })}
                 </div>
               </div>
             )}
+
           </Section>
 
           <Section icon="link" title={L('الاعتماديات', 'Dependencies')} sec="deps"
