@@ -61,6 +61,10 @@ export default function SpaceApp() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [themesOpen, setThemesOpen] = useState(false);
   const [integOpen, setIntegOpen] = useState(false);
+  const [ghUser, setGhUser] = useState('');
+  const [ghRepos, setGhRepos] = useState([]);
+  const [ghState, setGhState] = useState('');
+  const [icsLink, setIcsLink] = useState('');
   const [quickOpen, setQuickOpen] = useState(false);
   const [spaceDialog, setSpaceDialog] = useState(null);   // space id whose colour & icon is open
   const [themeColor, setThemeColor] = useState(() => localStorage.getItem('cu-theme-color') || DEFAULT_THEME);
@@ -439,6 +443,21 @@ export default function SpaceApp() {
   })();
 
   const openFromHome = (row) => { setSel({ type: 'list', listId: row.list.id }); setOpenTaskId(row.task.id); };
+
+  const loadGh = async () => {
+    const u = (ghUser || '').trim();
+    if (!u) { setGhState(lang === 'ar' ? 'اكتب اسم مستخدم الأول' : 'Type a username first'); return; }
+    setGhState('loading'); setGhRepos([]);
+    try {
+      const r = await fetch('https://api.github.com/users/' + encodeURIComponent(u) + '/repos?per_page=8&sort=updated');
+      if (!r.ok) { setGhState(lang === 'ar' ? 'مش لاقي المستخدم ده' : 'User not found'); return; }
+      const arr = await r.json();
+      setGhRepos(arr.map(x => ({ name: x.full_name, stars: x.stargazers_count, issues: x.open_issues_count, url: x.html_url })));
+      setGhState(arr.length ? '' : (lang === 'ar' ? 'مفيش ريبوهات عامة' : 'No public repos'));
+    } catch (e) {
+      setGhState(lang === 'ar' ? 'مش عارف أوصل لـGitHub' : 'Could not reach GitHub');
+    }
+  };
 
   return (
     <I18nProvider lang={lang} setLang={setLang} t={t}>
@@ -1060,7 +1079,71 @@ export default function SpaceApp() {
               <button className="btn" onClick={() => fileRef.current?.click()}><Icon name="upload" size={15} />{t('import_json')}</button>
             </div>
             <div className="divider" />
-            <div className="small">{lang === 'ar' ? 'تكاملات جاهزة قريبًا: Google Calendar، Slack، GitHub.' : 'Coming next: Google Calendar, Slack, GitHub.'}</div>
+            <div className="integ-block">
+              <b>{lang === 'ar' ? 'تقويم .ics (من غير تسجيل دخول)' : 'Calendar .ics (no sign-in)'}</b>
+              <div className="small muted">{lang === 'ar'
+                ? 'بيطلع ملف فيه كل مهمة لها تاريخ استحقاق. استورده في Google Calendar أو Apple Calendar ويفضل محدّث لما تنزّله تاني.'
+                : 'Exports every task that has a due date. Import it into Google Calendar or Apple Calendar; re-export to refresh.'}</div>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn" onClick={() => {
+                  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Flowspace//Tasks//AR', 'CALSCALE:GREGORIAN'];
+                  (doc.spaces || []).forEach(sp => {
+                    [...(sp.lists || []), ...((sp.folders || []).flatMap(f => f.lists || []))].forEach(l => {
+                      (l.tasks || []).forEach(tk => {
+                        if (!tk.due) return;
+                        const d = String(tk.due).replace(/-/g, '');
+                        lines.push('BEGIN:VEVENT', `UID:${tk.id}@flowspace`, `DTSTAMP:${d}T090000Z`, `DTSTART;VALUE=DATE:${d}`,
+                          `SUMMARY:${String(tk.title || '').replace(/[\n,;]/g, ' ')}`,
+                          `DESCRIPTION:${String(sp.name || '')} / ${String(l.name || '')}`.replace(/[\n,;]/g, ' '),
+                          'END:VEVENT');
+                      });
+                    });
+                  });
+                  lines.push('END:VCALENDAR');
+                  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  setIcsLink(url);
+                  const a = document.createElement('a');
+                  a.href = url; a.download = 'flowspace-tasks.ics'; a.click();
+                  toasts.push(lang === 'ar' ? 'نزل ملف التقويم' : 'Calendar file downloaded');
+                }}><Icon name="calendar" size={15} />{lang === 'ar' ? 'نزّل ملف .ics' : 'Download .ics'}</button>
+                {icsLink ? <a className="btn" href={icsLink} target="_blank" rel="noreferrer">{lang === 'ar' ? 'افتح اللينك' : 'Open link'}</a> : null}
+              </div>
+            </div>
+            <div className="divider" />
+            <div className="integ-block">
+              <b>{lang === 'ar' ? 'GitHub عام (من غير تسجيل دخول)' : 'Public GitHub (no sign-in)'}</b>
+              <div className="small muted">{lang === 'ar'
+                ? 'اكتب اسم مستخدم أو منظمة وشوف الريبوهات العامة، وتقدر تعمل مهمة متابعة لأي واحد فيهم.'
+                : 'Type a username or org to list public repos, then create a follow-up task for any of them.'}</div>
+              <div className="row" style={{ gap: 8 }}>
+                <input className="input" style={{ flex: 1 }} value={ghUser} placeholder="octocat"
+                  onChange={e => setGhUser(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') loadGh(); }} />
+                <button className="btn" onClick={loadGh}>{lang === 'ar' ? 'اعرض' : 'Load'}</button>
+              </div>
+              {ghState ? <div className="small muted">{ghState === 'loading' ? (lang === 'ar' ? 'بيحمّل…' : 'Loading…') : ghState}</div> : null}
+              {ghRepos.length ? (
+                <div className="integ-repos">
+                  {ghRepos.map(rp => (
+                    <div key={rp.name} className="integ-repo">
+                      <a href={rp.url} target="_blank" rel="noreferrer" className="integ-repo-name">{rp.name}</a>
+                      <span className="tiny muted">★ {rp.stars} · {lang === 'ar' ? 'مشاكل' : 'issues'} {rp.issues}</span>
+                      <button className="btn btn-sm" onClick={() => {
+                        const target = list ? list.id : ((doc.spaces || [])[0] || {}).lists?.[0]?.id;
+                        if (!target) return;
+                        const created = addTask(target, (lang === 'ar' ? 'متابعة ريبو ' : 'Follow up repo ') + rp.name, null);
+                        if (created) { patchTask(created.id, { desc: rp.url }); toasts.push(lang === 'ar' ? 'اتضافت مهمة المتابعة' : 'Follow-up task added'); }
+                      }}>{lang === 'ar' ? 'ضيف مهمة' : 'Add task'}</button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <div className="divider" />
+            <div className="small">{lang === 'ar'
+              ? 'اللي محتاج تسجيل دخولك: Google Calendar و Slack — قوللي وأنا أجهزهم لما تحب.'
+              : 'Need your sign-in: Google Calendar and Slack. Tell me when you want them connected.'}</div>
           </div>
         </Modal>
         {fieldsOpen && list && (
