@@ -9,9 +9,10 @@ import { useDnd } from '../shared/dnd';
 import { seedSpace, findList, allLists, newTask, newList, statusOf, isClosed, taskDueState, SPACE_COLORS, STATUS_COLORS, PRIORITIES, GROUP_ORDER, spawnNextOccurrence } from './seed';
 import { DocsView, GoalsView, FormsView } from './productivity';
 import { ListView, BoardView, CalendarView, GanttView } from './Views';
-import { AutomationsModal, TableView, FieldsEditor, NotifPanel, Dashboard, ArchiveView, InboxView, ActivityView, TemplatePicker } from './extras';
+import { AutomationsModal, TableView, FieldsEditor, NotifPanel, Dashboard, ArchiveView, InboxView, ActivityView, TemplatePicker, askNotifyPermission } from './extras';
 import { CU_THEMES, CU_LOCATION_COLORS, SPACE_ICONS, DEFAULT_THEME, applyTheme, resolveAppearance, themeName } from './themes';
 import TaskPanel from './TaskPanel';
+import QuickCreate from './QuickCreate';
 
 export default function SpaceApp() {
   const [theme, setTheme] = useTheme();
@@ -33,7 +34,7 @@ export default function SpaceApp() {
   const [railOpen, setRailOpen] = useState(false);
   const [tplDialog, setTplDialog] = useState(null);   // { spaceId, folderId }
   const [railCollapsed, setRailCollapsed] = useState(() => localStorage.getItem('cu-rail') === '1');
-  const [bannerHidden, setBannerHidden] = useState(() => localStorage.getItem('cu-banner') === '1');
+  const [bannerHidden, setBannerHidden] = useState(() => localStorage.getItem('cu-banner') === '1' || Number(localStorage.getItem('cu-banner-snooze') || 0) > Date.now());
   const [installEvt, setInstallEvt] = useState(null);
   useEffect(() => {
     const onPrompt = (e) => { e.preventDefault(); setInstallEvt(e); };
@@ -59,6 +60,7 @@ export default function SpaceApp() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [themesOpen, setThemesOpen] = useState(false);
   const [integOpen, setIntegOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
   const [spaceDialog, setSpaceDialog] = useState(null);   // space id whose colour & icon is open
   const [themeColor, setThemeColor] = useState(() => localStorage.getItem('cu-theme-color') || DEFAULT_THEME);
   const [appearance, setAppearance] = useState(() => localStorage.getItem('cu-appearance') || 'light');
@@ -446,23 +448,29 @@ export default function SpaceApp() {
             <span className="appbar-name">{t('app_space')}</span>
             <Icon name="chevronDown" size={13} />
           </div>
-          <nav className="appbar-nav">
-            {[['home', t('home'), 'home'], ['docs', t('docs'), 'file'], ['goals', t('goals'), 'target'], ['forms', t('forms'), 'form']].map(([id, label, icon]) => (
-              <button key={id} className={cls('appbar-tab', sel.type === id && 'is-active')}
-                onClick={() => { setSel({ type: id, listId: null }); setRailOpen(false); }}>
-                <Icon name={icon} size={15} />{label}
-              </button>
-            ))}
-          </nav>
-          <button className="appbar-sync" title={lang === 'ar' ? 'التكاملات والمزامنة' : 'Integrations and sync'} onClick={() => setIntegOpen(true)}>
-            <Icon name="repeat" size={14} />{lang === 'ar' ? 'مزامنة' : 'Sync'}
-          </button>
-          <button className="appbar-search" onClick={() => setPaletteOpen(true)}>
-            <Icon name="search" size={15} />
-            <span className="appbar-search-text">{t('search_all')}</span>
-            <span className="kbd">Ctrl K</span>
-          </button>
+          <div className="appbar-center">
+            <button className="appbar-search" onClick={() => setPaletteOpen(true)}>
+              <Icon name="search" size={15} />
+              <span className="appbar-search-text">{t('search_all')}</span>
+              <span className="kbd">Ctrl K</span>
+            </button>
+            <button className="appbar-ask" onClick={() => setPaletteOpen(true)}>
+              <span>{lang === 'ar' ? 'اسأل عن أي حاجة' : 'Ask anything'}</span><span className="appbar-ask-spark">✦</span>
+            </button>
+          </div>
           <div className="topbar-spacer" />
+          <button className="icon-btn appbar-icon" title={lang === 'ar' ? 'صندوق الوارد' : 'Inbox'} onClick={() => { setSel({ type: 'inbox', listId: null }); }}>
+            <Icon name="inbox" />
+          </button>
+          <button className="icon-btn appbar-icon" title={lang === 'ar' ? 'التقويم' : 'Calendar'} onClick={() => { const e2 = allLists(doc)[0]; if (e2) { setSel({ type: 'list', listId: e2.list.id }); setView('calendar'); } }}>
+            <Icon name="calendar" />
+          </button>
+          <button className="icon-btn appbar-icon" title={lang === 'ar' ? 'المستندات' : 'Docs'} onClick={() => setSel({ type: 'docs', listId: null })}>
+            <Icon name="file" />
+          </button>
+          <button className="icon-btn appbar-icon" title={lang === 'ar' ? 'التكاملات والمزامنة' : 'Integrations and sync'} onClick={() => setIntegOpen(true)}>
+            <Icon name="repeat" />
+          </button>
           <ThemeToggle theme={theme} setTheme={setTheme} lang={lang} />
           <LangToggle lang={lang} setLang={setLang} />
           {installEvt && (
@@ -643,6 +651,14 @@ export default function SpaceApp() {
                   <h1>{entry.space.name}</h1>
                   <div className="space-head-sub">{entry.folder ? entry.folder.name + ' · ' : ''}{list.name}</div>
                 </div>
+                <div className="grow" />
+                <div className="space-head-actions">
+                  <button className="sh-btn" onClick={() => setIntegOpen(true)}><Icon name="repeat" size={14} />{lang === 'ar' ? 'مزامنة' : 'Sync Up'}<Icon name="chevron" size={12} /></button>
+                  <button className="sh-btn" onClick={() => setAutoOpen(true)}><Icon name="sparkle" size={14} />{lang === 'ar' ? 'أتمتة' : 'Automate'}</button>
+                  <button className="sh-btn" onClick={() => setPaletteOpen(true)}><Icon name="search" size={14} />{lang === 'ar' ? 'اسأل' : 'Ask'}</button>
+                  <button className="sh-btn" onClick={() => toasts.push(lang === 'ar' ? 'اللينك: mahmoud-gala-dev.github.io/flowspace' : 'Link: mahmoud-gala-dev.github.io/flowspace')}><Icon name="link" size={14} />{lang === 'ar' ? 'مشاركة' : 'Share'}</button>
+                  <button className="sh-btn" onClick={() => setThemesOpen(true)}>{lang === 'ar' ? 'إدارة' : 'Manage'}</button>
+                </div>
               </div>
               <div className="tabs">
                 {[['list', t('list_view'), 'list'], ['board', t('board_view'), 'board'], ['table', (lang === 'ar' ? 'جدول' : 'Table'), 'list'], ['dash', (lang === 'ar' ? 'لوحة' : 'Dashboard'), 'chart'], ['calendar', t('calendar_view'), 'calendar'], ['gantt', t('timeline'), 'arrowDown']].map(([id, label, icon]) => (
@@ -651,17 +667,12 @@ export default function SpaceApp() {
                   </button>
                 ))}
                 <div className="topbar-spacer" />
-                <button className="icon-btn" title={lang === 'ar' ? 'مشاركة' : 'Share'} onClick={() => toasts.push(lang === 'ar' ? 'اللينك: mahmoud-gala-dev.github.io/flowspace' : 'Link: mahmoud-gala-dev.github.io/flowspace')}><Icon name="link" /></button>
                 <button className="icon-btn" title={lang === 'ar' ? 'قوالب القوايم' : 'List templates'} onClick={() => setTplDialog({ spaceId: entry.space.id, folderId: null })}><Icon name="copy" /></button>
                 <button className="icon-btn" title={lang === 'ar' ? 'الأتمتة' : 'Automations'} onClick={() => setAutoOpen(true)}><Icon name="sparkle" /></button>
                 <button className="icon-btn" title={t('statuses')} onClick={() => setStatusDialog(list.id)}><Icon name="settings" /></button>
               </div>
               <div className="toolbar">
-                <button className="btn btn-primary btn-sm toolbar-new" onClick={() => {
-                  if (!list) { const first = allLists(doc)[0]; setNewTaskDraft({ title: '', listId: first ? first.list.id : '' }); return; }
-                  const created = addTask(list.id, lang === 'ar' ? 'مهمة جديدة' : 'New task', list.statuses[0].id);
-                  if (created) setOpenTaskId(created.id);
-                }}><Icon name="plus" size={15} />{t('new_task')}</button>
+                <button className="tool-btn" onClick={() => setFieldsOpen(true)}><Icon name="columns" />{lang === 'ar' ? 'أعمدة' : 'Columns'}</button>
                 <span className="toolbar-sep" />
                 <button className={cls('tool-btn', savedViews.length && 'is-on')} onClick={(e) => menu.open(e, [
                   { label: lang === 'ar' ? 'عروض محفوظة' : 'Saved views' },
@@ -692,15 +703,33 @@ export default function SpaceApp() {
                 </button>
                 <div className="topbar-spacer" />
                 <span className="tiny muted">{list.tasks.length} {t('task_count')}</span>
+                <button className="tool-btn" onClick={(e) => menu.open(e, [
+                  { label: lang === 'ar' ? 'تخصيص العرض' : 'Customize view' },
+                  { label: lang === 'ar' ? 'تجميع حسب' : 'Group by', icon: 'layers', onClick: () => {} },
+                  ...[['status', t('by_status')], ['priority', t('by_priority')], ['due', t('by_due')], ['tag', t('by_tag')], ['none', t('no_group')]].map(([id, label]) => ({ label: '· ' + label, checked: groupBy === id, onClick: () => setGroupBy(id) })),
+                  '-',
+                  { label: lang === 'ar' ? 'ترتيب حسب' : 'Sort by', icon: 'arrowDown' },
+                  ...[['due', t('sort_due')], ['priority', t('sort_priority')], ['name', t('sort_name')], ['created', t('sort_created')]].map(([id, label]) => ({ label: '· ' + label, checked: sortBy === id, onClick: () => setSortBy(id) })),
+                  '-',
+                  { label: t('themes_title'), icon: 'settings', onClick: () => setThemesOpen(true) },
+                ])}><Icon name="settings" />{lang === 'ar' ? 'تخصيص' : 'Customize'}</button>
+                <button className="btn btn-primary btn-sm toolbar-new" onClick={() => setQuickOpen(true)}>
+                  <Icon name="plus" size={15} />{lang === 'ar' ? 'إضافة مهمة' : 'Add Task'}<Icon name="chevron" size={12} />
+                </button>
               </div>
               {!bannerHidden && (
                 <div className="promo-banner">
                   <Icon name="bell" size={15} />
-                  <span className="promo-text">{lang === 'ar' ? 'بياناتك محفوظة في المتصفح ده بس — خد نسخة احتياطية عشان متضيعش.' : 'Your data lives in this browser only — keep a backup so it is safe.'}</span>
-                  <button className="btn btn-sm promo-btn" onClick={() => { downloadJSON(doc, 'flowspace-backup.json'); toasts.push(t('export_done')); }}>
-                    <Icon name="download" size={13} />{t('export_json')}
-                  </button>
-                  <button className="icon-btn promo-x" title={t('close')} onClick={() => { setBannerHidden(true); localStorage.setItem('cu-banner', '1'); }}><Icon name="x" size={13} /></button>
+                  <span className="promo-text">{lang === 'ar' ? 'متسيبش التحديثات المهمة تفوتك. فعّل الإشعارات الفورية.' : "Don't let important updates slip by. Enable real-time notifications."}</span>
+                  <div className="promo-actions">
+                    <button className="promo-action" onClick={() => { askNotifyPermission(); toasts.push(lang === 'ar' ? 'اتطلب إذن الإشعارات' : 'Notification permission requested'); }}>
+                      {lang === 'ar' ? 'فعّل الإشعارات' : 'Get notifications'}
+                    </button>
+                    <button className="promo-action" onClick={() => { setBannerHidden(true); localStorage.setItem('cu-banner-snooze', String(Date.now() + 86400000)); }}>
+                      {lang === 'ar' ? 'تأجيل' : 'Snooze'}
+                    </button>
+                    <button className="icon-btn promo-x" title={t('close')} onClick={() => { setBannerHidden(true); localStorage.setItem('cu-banner', '1'); }}><Icon name="x" size={13} /></button>
+                  </div>
                 </div>
               )}
               <div className="view-scroll">
@@ -977,6 +1006,20 @@ export default function SpaceApp() {
             <div className="small">{lang === 'ar' ? 'تكاملات جاهزة قريبًا: Google Calendar، Slack، GitHub.' : 'Coming next: Google Calendar, Slack, GitHub.'}</div>
           </div>
         </Modal>
+        <QuickCreate open={quickOpen} onClose={() => setQuickOpen(false)} doc={doc} lang={lang} t={t}
+          list={list} defaultStatusId={list ? (list.statuses[0] || {}).id : ''}
+          onOpenDoc={() => setSel({ type: 'docs', listId: null })}
+          onCreate={(draft) => {
+            const targetList = draft.listId || (list ? list.id : '');
+            const created = addTask(targetList, draft.title, draft.statusId);
+            if (created) {
+              patchTask(created.id, {
+                desc: draft.desc || '', due: draft.due || null, priority: draft.priority || null,
+                tags: draft.tags || [], remindAt: draft.remindAt || null,
+              });
+              toasts.push(lang === 'ar' ? 'اتضافت المهمة' : 'Task created');
+            }
+          }} />
         <TemplatePicker open={!!tplDialog} doc={doc} lang={lang} onClose={() => setTplDialog(null)}
           onPick={(tp) => tplDialog && addListFromTemplate(tplDialog.spaceId, tplDialog.folderId, tp)} />
         <NotifPanel open={notifOpen} onClose={() => setNotifOpen(false)} doc={doc} update={update} lang={lang} t={t}
