@@ -543,3 +543,129 @@ button.avatar { border: 0; cursor: pointer; }
   .docs-list { max-height: 190px; }
   .goals-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- task panel v2: one grid, clear sections, aligned fields ---------- */
+.pf-sheet { width: min(780px, 100vw); }
+.pf-sheet .sheet-body { padding: 14px 24px 20px; overscroll-behavior: contain; }
+.pf-title-row { display: flex; align-items: flex-start; gap: 10px; }
+.pf-title-row .sheet-title { font-size: 21px; line-height: 1.35; }
+
+.pf-section { padding: 16px 0 6px; border-top: 1px solid var(--border); }
+.pf-section:first-of-type { border-top: 0; padding-top: 4px; }
+.pf-section-head { display: flex; align-items: center; gap: 8px; }
+.pf-section-head svg { color: var(--text-3); flex: 0 0 auto; }
+.pf-section-head h3 { font-size: 13px; font-weight: 800; letter-spacing: .01em; color: var(--text); }
+.pf-section-meta { margin-inline-start: auto; font-size: 11.5px; font-weight: 700; color: var(--text-3); }
+.pf-section-hint { font-size: 11.5px; line-height: 1.45; color: var(--text-3); margin-top: 3px; }
+.pf-section-body { margin-top: 12px; display: flex; flex-direction: column; gap: 16px; }
+
+.pf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.pf-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pf-field.pf-wide { grid-column: 1 / -1; }
+.pf-label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.pf-label svg { color: var(--text-3); flex: 0 0 auto; }
+.pf-control { display: flex; align-items: center; min-height: 34px; min-width: 0; }
+.pf-control > .input, .pf-control > .select, .pf-control > .textarea, .pf-control > .pf-suffixed, .pf-control > .pf-tags, .pf-control > .datefield { width: 100%; }
+.pf-hint { font-size: 11px; line-height: 1.4; color: var(--text-3); }
+.pf-person { display: flex; align-items: center; gap: 8px; height: 34px; }
+
+.pf-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 34px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.pf-tags:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
+.pf-tag-input { flex: 1 1 140px; min-height: 24px; width: auto; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.pf-tag-input:hover, .pf-tag-input:focus { border: 0; box-shadow: none; }
+.tag-x { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-inline-start: 4px; border-radius: 3px; color: var(--text-3); }
+.tag-x:hover { background: rgba(0,0,0,.08); color: var(--text); }
+
+.pf-suffixed { position: relative; display: flex; align-items: center; }
+.pf-suffixed .input { padding-inline-end: 56px; }
+.pf-suffix { position: absolute; inset-inline-end: 10px; font-size: 11.5px; font-weight: 700; color: var(--text-3); pointer-events: none; }
+
+.pf-repeat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pf-repeat-select { width: 170px; flex: 0 0 auto; }
+.pf-repeat-num { width: 66px; flex: 0 0 auto; }
+.pf-repeat-word { font-size: 12px; color: var(--text-3); }
+.pf-weekdays { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.pf-weekdays .chip { cursor: pointer; }
+.pf-next { margin-top: 8px; font-size: 12px; color: var(--text-3); }
+.pf-next b { color: var(--text-2); }
+
+.pf-timer { padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); display: flex; flex-direction: column; gap: 10px; }
+.pf-timer-main { display: flex; align-items: center; gap: 12px; }
+.pf-timer-info { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; flex-wrap: wrap; }
+.pf-clock { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.pf-clock.is-running { color: var(--accent-text); }
+.pf-timer-state { font-size: 11.5px; color: var(--text-3); }
+.pf-timer-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pf-timer-manual { width: 110px; flex: 0 0 auto; }
+.pf-entries { display: flex; flex-direction: column; gap: 4px; }
+.pf-entry { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 5px; background: var(--surface); font-size: 12px; }
+.pf-entry svg { color: var(--text-3); flex: 0 0 auto; }
+.pf-entry-when { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.pf-entry-secs { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-2); }
+
+.pf-sub-block { display: flex; flex-direction: column; gap: 6px; }
+.pf-sub-head { display: flex; align-items: center; gap: 6px; }
+.pf-sub-head svg { color: var(--text-3); }
+.pf-sub-head h4 { font-size: 12.5px; font-weight: 800; color: var(--text); }
+.pf-count { margin-inline-start: auto; font-size: 11.5px; font-weight: 700; color: var(--text-3); }
+.pf-progress { margin: 2px 0; }
+.pf-rows { display: flex; flex-direction: column; }
+.pf-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 6px; border-radius: 6px; }
+.pf-row:hover { background: var(--surface-2); }
+.pf-row > svg { color: var(--text-3); flex: 0 0 auto; }
+.pf-row-text { flex: 1; min-width: 0; font-size: 13.5px; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-row.is-done .pf-row-text { text-decoration: line-through; color: var(--text-3); }
+.pf-row-x { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 4px; color: var(--text-3); flex: 0 0 auto; opacity: .7; }
+.pf-row-x:hover { background: var(--surface-hover); color: var(--danger); opacity: 1; }
+.pf-row-chip { flex: 0 0 auto; font-size: 11px; color: var(--text-3); background: var(--surface-3); padding: 2px 6px; border-radius: 4px; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-row-date { flex: 0 0 auto; width: 132px; }
+.pf-link { cursor: pointer; color: var(--text); }
+.pf-link:hover { color: var(--accent-text); text-decoration: underline; }
+.pf-addrow { display: flex; align-items: center; gap: 8px; }
+.pf-addrow .input, .pf-addrow .select { flex: 1 1 auto; min-width: 0; }
+.pf-addrow .btn { flex: 0 0 auto; }
+.pf-empty-line { font-size: 12px; color: var(--text-3); }
+
+.pf-comments { display: flex; flex-direction: column; gap: 8px; }
+.pf-comment { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.pf-comment-body { flex: 1; min-width: 0; }
+.pf-comment-text { font-size: 13px; line-height: 1.5; word-break: break-word; }
+.pf-comment-meta { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+.pf-activity { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-3); }
+.pf-activity .act { display: flex; align-items: center; gap: 8px; }
+
+.pf-foot { display: flex; align-items: center; gap: 8px; padding: 10px 24px; border-top: 1px solid var(--border); background: var(--surface); }
+
+/* a date field that reads in Arabic but still opens the native picker */
+.datefield { position: relative; display: flex; align-items: center; height: 34px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.datefield:hover { border-color: var(--border-strong); }
+.datefield:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
+.datefield-btn { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; padding: 0 10px; border: 0; background: none; text-align: start; font-size: 13px; color: var(--text); }
+.datefield-btn svg { color: var(--text-3); flex: 0 0 auto; }
+.datefield-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.datefield.is-empty .datefield-btn { color: var(--text-3); }
+.datefield-clear { display: grid; place-items: center; width: 26px; height: 26px; margin-inline-end: 4px; border-radius: 4px; color: var(--text-3); flex: 0 0 auto; }
+.datefield-clear:hover { background: var(--surface-hover); color: var(--text); }
+.datefield-native { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; border: 0; }
+.datefield-sm { height: 28px; }
+.datefield-sm .datefield-btn { font-size: 12px; padding: 0 8px; gap: 6px; }
+.datefield-sm .datefield-clear { width: 22px; height: 22px; }
+
+@media (max-width: 640px) {
+  .pf-grid { grid-template-columns: 1fr; }
+  .pf-sheet .sheet-body { padding: 12px 14px 16px; }
+  .pf-foot { padding: 10px 14px; }
+  .pf-row-date { width: 108px; }
+  .pf-repeat-select { width: 100%; }
+}
+
+/* timer card: header row + one action group */
+.pf-timer-head { display: flex; align-items: center; gap: 6px; }
+.pf-timer-head svg { color: var(--text-3); }
+.pf-timer-head b { font-size: 12.5px; font-weight: 800; color: var(--text); }
+.pf-timer-head .pf-timer-state { margin-inline-start: 6px; }
+.pf-timer-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pf-timer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* task panel: recede the app behind the sheet, keep the actions next to the clock */
+.pf-timer-main { justify-content: flex-start; }

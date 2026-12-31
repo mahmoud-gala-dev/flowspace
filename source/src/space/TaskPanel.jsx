@@ -1,11 +1,84 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon, cls, Checkbox, Progress } from '../shared/ui';
 import { PRIORITIES, statusOf, isClosed, totalTracked, fmtClock, nextOccurrenceISO } from './seed';
-import { uid, fmtDate } from '../shared/store';
+import { uid } from '../shared/store';
 
 const renderMentions = (text) => String(text || '').split(/(@[\w\u0600-\u06FF._-]+)/g).map((part, i) => (
   part.startsWith('@') ? <span key={i} className="mention">{part}</span> : part
 ));
+
+/* one calendar format for the whole panel: Latin digits, localized month names */
+const LOCALE = { ar: 'ar-EG-u-nu-latn', en: 'en-GB' };
+const fmtDay = (iso, lang) => {
+  if (!iso) return '';
+  const d = new Date(String(iso).length <= 10 ? iso + 'T00:00:00' : iso);
+  if (isNaN(d)) return '';
+  try {
+    return d.toLocaleDateString(LOCALE[lang] || LOCALE.ar, { day: 'numeric', month: 'short', year: 'numeric' });
+  } catch (e) { return String(iso); }
+};
+const fmtDayTime = (iso, lang) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  try {
+    return d.toLocaleString(LOCALE[lang] || LOCALE.ar, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  } catch (e) { return String(iso); }
+};
+
+/* A date field that reads in Arabic/English and still opens the native picker */
+function DateField({ value, onChange, lang, placeholder, withTime, small, ariaLabel }) {
+  const nativeRef = useRef(null);
+  const open = () => {
+    const el = nativeRef.current;
+    if (!el) return;
+    try { if (el.showPicker) el.showPicker(); else el.click(); } catch (e) { el.click(); }
+  };
+  const shown = withTime ? fmtDayTime(value, lang) : fmtDay(value, lang);
+  return (
+    <div className={cls('datefield', small && 'datefield-sm', !value && 'is-empty')}>
+      <button type="button" className="datefield-btn" onClick={open} aria-label={ariaLabel || placeholder}>
+        <Icon name="calendar" size={14} />
+        <span className="datefield-text">{shown || placeholder}</span>
+      </button>
+      {value ? (
+        <button type="button" className="datefield-clear" title={lang === 'ar' ? 'مسح' : 'Clear'}
+          onClick={(e) => { e.stopPropagation(); onChange(null); }}>
+          <Icon name="x" size={11} />
+        </button>
+      ) : null}
+      <input ref={nativeRef} className="datefield-native" type={withTime ? 'datetime-local' : 'date'}
+        value={value || ''} onChange={(e) => onChange(e.target.value || null)} tabIndex={-1} aria-hidden="true" />
+    </div>
+  );
+}
+
+function Field({ icon, label, hint, children, wide, className }) {
+  return (
+    <div className={cls('pf-field', wide && 'pf-wide', className)}>
+      <div className="pf-label">
+        {icon ? <Icon name={icon} size={13} /> : null}
+        <span>{label}</span>
+      </div>
+      <div className="pf-control">{children}</div>
+      {hint ? <div className="pf-hint">{hint}</div> : null}
+    </div>
+  );
+}
+
+function Section({ icon, title, meta, hint, children }) {
+  return (
+    <section className="pf-section">
+      <div className="pf-section-head">
+        <Icon name={icon} size={15} />
+        <h3>{title}</h3>
+        {meta ? <span className="pf-section-meta">{meta}</span> : null}
+      </div>
+      {hint ? <p className="pf-section-hint">{hint}</p> : null}
+      <div className="pf-section-body">{children}</div>
+    </section>
+  );
+}
 
 export default function TaskPanel({ task, list, space, folder, allLists, t, lang, onClose, onPatch, onDelete, onOpenList, onMoveToList, onOpenTask }) {
   const [tagText, setTagText] = useState('');
@@ -58,10 +131,17 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
   };
   const doneSubs = (task.subtasks || []).filter(s => s.done).length;
   const pct = (task.subtasks || []).length ? Math.round((doneSubs / task.subtasks.length) * 100) : 0;
+  const doneChecks = (task.checklist || []).filter(x => x.done).length;
 
   const addTag = () => { const v = tagText.trim(); if (!v) return; if (!(task.tags || []).includes(v)) onPatch({ tags: [...(task.tags || []), v] }); setTagText(''); };
   const addSub = () => { const v = subText.trim(); if (!v) return; onPatch({ subtasks: [...(task.subtasks || []), { id: uid('s'), title: v, done: false }] }); setSubText(''); };
   const addComment = () => { const v = commentText.trim(); if (!v) return; onPatch({ comments: [{ id: uid('cm'), text: v, at: new Date().toISOString() }, ...(task.comments || [])] }); setCommentText(''); };
+  const addCheck = () => {
+    const v = checkText.trim();
+    if (!v) return;
+    onPatch({ checklist: [...(task.checklist || []), { id: uid('ck'), title: v, done: false, due: null }] });
+    setCheckText('');
+  };
 
   const depTasks = (task.deps || []).map(id => {
     for (const e of allLists) { const found = e.list.tasks.find(x => x.id === id); if (found) return { task: found, list: e.list }; }
@@ -72,7 +152,7 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
   return (
     <>
       <div className="sheet-overlay" onClick={onClose} />
-      <aside className="sheet" ref={ref} role="dialog" aria-modal="true">
+      <aside className="sheet pf-sheet" ref={ref} role="dialog" aria-modal="true" aria-label={task.title}>
         <div className="sheet-head">
           <div className="crumbs">
             <span>{space?.name}</span>
@@ -85,10 +165,11 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
             <Icon name="bell" size={15} />
           </button>
           <span className="task-id">{task.key}</span>
-          <button className="icon-btn" onClick={onClose}><Icon name="x" /></button>
+          <button className="icon-btn" onClick={onClose} title={t('close')}><Icon name="x" /></button>
         </div>
+
         <div className="sheet-body">
-          <div className="row" style={{ alignItems: 'flex-start', gap: 8 }}>
+          <div className="pf-title-row">
             <Checkbox checked={closed} onChange={(v) => {
               const closedStatus = list.statuses.find(s => s.group === 'closed');
               const openStatus = list.statuses.find(s => s.group === 'notstarted') || list.statuses[0];
@@ -98,216 +179,289 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
               onChange={e => onPatch({ title: e.target.value }, { noHistory: true })} />
           </div>
 
-          <div className="sheet-fields">
-            <div className="field">
-              <label className="label"><Icon name="check" />{t('status')}</label>
-              <select className="select input-sm" value={task.statusId} onChange={e => onPatch({ statusId: e.target.value })}>
-                {list.statuses.map(s => <option key={s.id} value={s.id}>{s.name[lang] || s.name.ar}</option>)}
-              </select>
+          <Section icon="list" title={L('أساسي', 'Basics')}>
+            <div className="pf-grid">
+              <Field icon="check" label={t('status')} hint={L('بتحدد مكان المهمة على البورد وفي التجميع.', 'Sets where the task sits on the board and in groupings.')}>
+                <select className="select" value={task.statusId} onChange={e => onPatch({ statusId: e.target.value })}>
+                  {list.statuses.map(s => <option key={s.id} value={s.id}>{s.name[lang] || s.name.ar}</option>)}
+                </select>
+              </Field>
+              <Field icon="flag" label={t('priority')} hint={L('قد إيه المهمة مستعجلة مقارنة بغيرها.', 'How urgent this is next to everything else.')}>
+                <select className="select" value={task.priority || ''} onChange={e => onPatch({ priority: e.target.value || null })}>
+                  <option value="">{t('no_priority')}</option>
+                  {PRIORITIES.map(p => <option key={p.id} value={p.id}>{t(p.id)}</option>)}
+                </select>
+              </Field>
+              <Field icon="home" label={t('assignee')} hint={L('مين شايل المهمة — في النسخة دي أنت بس.', 'Who owns it. This build has one person: you.')}>
+                <div className="pf-person"><span className="avatar avatar-sm">{L('م', 'M')}</span><span className="small">{t('me')}</span></div>
+              </Field>
+              <Field icon="layers" label={L('القايمة', 'List')} hint={L('المكان اللي المهمة متسجلة فيه جوه المساحة.', 'Where the task lives inside the space.')}>
+                <select className="select" value={list.id} onChange={e => onMoveToList(e.target.value)}>
+                  {allLists.map(e => <option key={e.list.id} value={e.list.id}>{e.space.name} · {e.list.name}</option>)}
+                </select>
+              </Field>
+              <Field icon="tag" label={t('tags')} wide hint={L('كلمات مفتاحية للفلترة والبحث.', 'Keywords you can filter and search by.')}>
+                <div className="pf-tags">
+                  {(task.tags || []).map(tag => (
+                    <span key={tag} className="tag">{tag}
+                      <button className="tag-x" onClick={() => onPatch({ tags: task.tags.filter(x => x !== tag) })} title={L('شيل التاج', 'Remove tag')}><Icon name="x" size={10} /></button>
+                    </span>
+                  ))}
+                  <input className="input pf-tag-input" value={tagText} placeholder={t('tag_ph')}
+                    onChange={e => setTagText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} />
+                </div>
+              </Field>
             </div>
-            <div className="field">
-              <label className="label"><Icon name="flag" />{t('priority')}</label>
-              <select className="select input-sm" value={task.priority || ''} onChange={e => onPatch({ priority: e.target.value || null })}>
-                <option value="">{t('no_priority')}</option>
-                {PRIORITIES.map(p => <option key={p.id} value={p.id}>{t(p.id)}</option>)}
-              </select>
+          </Section>
+
+          <Section icon="clock" title={L('الوقت', 'Time')} hint={L('مواعيد المهمة، تقدير الوقت، التذكير، والتكرار.', 'Dates, the time you expect, the reminder and the repeat rule.')}>
+            <div className="pf-grid">
+              <Field icon="calendar" label={t('start_date')} hint={L('أول يوم تبدأ فيه المهمة.', 'The day you start working on it.')}>
+                <DateField value={task.start || null} lang={lang} onChange={(v) => onPatch({ start: v })}
+                  placeholder={L('اختار تاريخ', 'Pick a date')} ariaLabel={t('start_date')} />
+              </Field>
+              <Field icon="calendarCheck" label={t('due')} hint={L('آخر يوم مسموح — بيتعلّم عليه لو عدّى.', 'The deadline. It turns late after this day.')}>
+                <DateField value={task.due || null} lang={lang} onChange={(v) => onPatch({ due: v })}
+                  placeholder={L('اختار تاريخ', 'Pick a date')} ariaLabel={t('due')} />
+              </Field>
+              <Field icon="clock" label={L('تقدير الوقت', 'Time estimate')} hint={L('كام ساعة متوقعة للمهمة.', 'How many hours you expect it to take.')}>
+                <div className="pf-suffixed">
+                  <input className="input" type="number" min="0" step="0.5" value={task.estimate ?? ''}
+                    placeholder="0" onChange={e => onPatch({ estimate: e.target.value ? Number(e.target.value) : null })} />
+                  <span className="pf-suffix">{L('ساعة', 'h')}</span>
+                </div>
+              </Field>
+              <Field icon="bell" label={L('التذكير', 'Reminder')} hint={L('وقت يفتكّرك فيه التطبيق بالمهمة.', 'When the app should nudge you about it.')}>
+                <DateField withTime value={task.remindAt || null} lang={lang}
+                  onChange={(v) => onPatch({ remindAt: v, reminded: false })}
+                  placeholder={L('مفيش تذكير', 'No reminder')} ariaLabel={L('التذكير', 'Reminder')} />
+              </Field>
+              <Field icon="repeat" label={t('repeat')} wide hint={L('لما تخلّص المهمة بيتعمل نسخة جديدة بالموعد الجاي.', 'Completing the task creates the next copy.')}>
+                <div className="pf-repeat">
+                  <select className="select pf-repeat-select" value={rec ? rec.freq : 'off'} onChange={e => {
+                    const v = e.target.value;
+                    if (v === 'off') onPatch({ recurrence: null });
+                    else onPatch({ recurrence: { freq: v, interval: (rec && rec.interval) || 1, weekdays: (rec && rec.weekdays) || [] } });
+                  }}>
+                    <option value="off">{t('repeat_off')}</option>
+                    <option value="daily">{t('freq_daily')}</option>
+                    <option value="weekly">{t('freq_weekly')}</option>
+                    <option value="monthly">{t('freq_monthly')}</option>
+                    <option value="custom">{t('freq_custom')}</option>
+                  </select>
+                  {rec ? (
+                    <>
+                      <span className="pf-repeat-word">{t('every')}</span>
+                      <input className="input pf-repeat-num" type="number" min="1" value={rec.interval || 1}
+                        onChange={e => onPatch({ recurrence: { ...rec, interval: Math.max(1, Number(e.target.value) || 1) } })} />
+                      <span className="pf-repeat-word">
+                        {rec.freq === 'weekly' ? ((rec.interval || 1) > 1 ? t('weeks') : t('week'))
+                          : rec.freq === 'monthly' ? ((rec.interval || 1) > 1 ? t('months') : t('month'))
+                            : ((rec.interval || 1) > 1 ? t('days') : t('day'))}
+                      </span>
+                    </>
+                  ) : null}
+                  {rec && rec.freq === 'weekly' ? (
+                    <div className="pf-weekdays">
+                      {weekdays.map((nm, i) => (
+                        <button key={nm} className={cls('chip', (rec.weekdays || []).includes(i) && 'chip-accent')}
+                          onClick={() => {
+                            const cur = rec.weekdays || [];
+                            onPatch({ recurrence: { ...rec, weekdays: cur.includes(i) ? cur.filter(x => x !== i) : [...cur, i] } });
+                          }}>{nm}</button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                {rec ? (
+                  <div className="pf-next">{t('next_occurrence')}: <b>{nextOccurrenceISO(task) ? fmtDay(nextOccurrenceISO(task), lang) : '—'}</b></div>
+                ) : null}
+              </Field>
             </div>
-            <div className="field">
-              <label className="label"><Icon name="home" />{t('assignee')}</label>
-              <div className="row"><span className="avatar avatar-sm">م</span><span className="small">{t('me')}</span></div>
+
+            <div className="pf-timer">
+              <div className="pf-timer-head">
+                <Icon name="clock" size={14} />
+                <b>{t('time_tracking')}</b>
+                <span className="pf-timer-state">
+                  {running ? L('شغال دلوقتي', 'Running now') : tracked ? L('متسجل على المهمة', 'Logged on this task') : L('لسه مفيش وقت مسجّل', 'No time logged yet')}
+                </span>
+              </div>
+              <div className="pf-timer-main">
+                <span className={cls('pf-clock', running && 'is-running')}>{fmtClock(tracked)}</span>
+                <div className="pf-timer-actions">
+                  <div className="pf-suffixed pf-timer-manual">
+                    <input className="input" type="number" min="0" step="5" value={manualMin} placeholder="0"
+                      onChange={e => setManualMin(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addManual(); } }} />
+                    <span className="pf-suffix">{L('دقيقة', 'min')}</span>
+                  </div>
+                  <button className="btn btn-sm" onClick={addManual} title={t('add_manual')}><Icon name="plus" size={14} />{L('إضافة وقت', 'Add time')}</button>
+                  <button className={cls('btn', running ? 'btn-danger' : 'btn-primary')} onClick={running ? stopTimer : startTimer}>
+                    <Icon name={running ? 'stop' : 'play'} size={14} />{running ? t('timer_stop') : t('timer_start')}
+                  </button>
+                </div>
+              </div>
+              {(task.timeEntries || []).length === 0 ? <div className="pf-empty-line">{t('no_entries')}</div> : (
+                <div className="pf-entries">
+                  {[...(task.timeEntries || [])].reverse().map(en => (
+                    <div key={en.id} className="pf-entry">
+                      <Icon name="clock" size={13} />
+                      <span className="pf-entry-when">
+                        {fmtDayTime(en.start, lang)}{en.manual ? ' · ' + L('يدوي', 'manual') : ''}
+                      </span>
+                      <span className="pf-entry-secs">{fmtClock(en.secs)}</span>
+                      <button className="pf-row-x" title={L('امسح السجل', 'Remove entry')}
+                        onClick={() => onPatch({ timeEntries: (task.timeEntries || []).filter(x => x.id !== en.id) })}><Icon name="x" size={11} /></button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="field">
-              <label className="label"><Icon name="calendar" />{t('start_date')}</label>
-              <input type="date" className="input input-sm" value={task.start || ''} onChange={e => onPatch({ start: e.target.value || null })} />
-            </div>
-            <div className="field">
-              <label className="label"><Icon name="calendar" />{t('due')}</label>
-              <input type="date" className="input input-sm" value={task.due || ''} onChange={e => onPatch({ due: e.target.value || null })} />
-            </div>
-            <div className="field">
-              <label className="label"><Icon name="clock" />{L('تقدير الوقت (س)', 'Time estimate (h)')}</label>
-              <input type="number" min="0" step="0.5" className="input input-sm" value={task.estimate ?? ''} onChange={e => onPatch({ estimate: e.target.value ? Number(e.target.value) : null })} />
-            </div>
-            <div className="field">
-              <label className="label"><Icon name="list" />{L('القايمة', 'List')}</label>
-              <select className="select input-sm" value={list.id} onChange={e => onMoveToList(e.target.value)}>
-                {allLists.map(e => <option key={e.list.id} value={e.list.id}>{e.space.name} · {e.list.name}</option>)}
-              </select>
-            </div>
-            <div className="field">
-              <label className="label"><Icon name="tag" />{t('tags')}</label>
-              <div className="row wrap">
-                {(task.tags || []).map(tag => (
-                  <span key={tag} className="tag">{tag}
-                    <button style={{ marginInlineStart: 4 }} onClick={() => onPatch({ tags: task.tags.filter(x => x !== tag) })}><Icon name="x" size={10} /></button>
-                  </span>
+          </Section>
+
+          <Section icon="edit" title={L('تفاصيل', 'Details')}>
+            <Field label={t('task_desc')} hint={L('إيه شكل «خلصت»؟ تفاصيل، روابط، معايير قبول.', 'What does done look like? Details, links, acceptance notes.')}>
+              <textarea className="textarea" value={task.desc} placeholder={t('task_desc_ph')}
+                onChange={e => onPatch({ desc: e.target.value }, { noHistory: true })} />
+            </Field>
+
+            <div className="pf-sub-block">
+              <div className="pf-sub-head">
+                <Icon name="subtask" size={14} />
+                <h4>{t('subtasks')}</h4>
+                {(task.subtasks || []).length > 0 ? <span className="pf-count">{doneSubs}/{(task.subtasks || []).length}</span> : null}
+              </div>
+              <p className="pf-section-hint">{L('خطوات صغيرة جوه المهمة، كل واحدة تتعلّم لوحدها.', 'Small steps inside the task, each checked on its own.')}</p>
+              {(task.subtasks || []).length > 0 ? <div className="pf-progress"><Progress value={pct} /></div> : null}
+              <div className="pf-rows">
+                {(task.subtasks || []).map(sub => (
+                  <div key={sub.id} className={cls('pf-row', sub.done && 'is-done')}>
+                    <Checkbox checked={sub.done} onChange={(v) => onPatch({ subtasks: task.subtasks.map(x => x.id === sub.id ? { ...x, done: v } : x) })} />
+                    <span className="pf-row-text">{sub.title}</span>
+                    <button className="pf-row-x" title={L('حذف', 'Delete')} onClick={() => onPatch({ subtasks: task.subtasks.filter(x => x.id !== sub.id) })}><Icon name="x" size={12} /></button>
+                  </div>
                 ))}
-                <input className="input input-sm" style={{ width: 100 }} value={tagText} placeholder={t('tag_ph')}
-                  onChange={e => setTagText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} />
+              </div>
+              <div className="pf-addrow">
+                <input className="input" value={subText} placeholder={t('subtask_ph')}
+                  onChange={e => setSubText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSub(); } }} />
+                <button className="btn" onClick={addSub}><Icon name="plus" size={14} />{t('add')}</button>
               </div>
             </div>
-          </div>
 
-          <div className="sheet-section">
-            <div className="sheet-section-title"><Icon name="clock" />{t('time_tracking')}
-              <span className="muted tiny">{fmtClock(tracked)}</span>
+            <div className="pf-sub-block">
+              <div className="pf-sub-head">
+                <Icon name="check" size={14} />
+                <h4>{L('تشيك ليست', 'Checklist')}</h4>
+                {(task.checklist || []).length > 0 ? <span className="pf-count">{doneChecks}/{(task.checklist || []).length}</span> : null}
+              </div>
+              <p className="pf-section-hint">{L('بنود سريعة، ولكل بند تاريخ اختياري.', 'Quick items, each with an optional date.')}</p>
+              <div className="pf-rows">
+                {(task.checklist || []).map(item => (
+                  <div key={item.id} className={cls('pf-row', item.done && 'is-done')}>
+                    <Checkbox checked={item.done} onChange={(v) => onPatch({ checklist: task.checklist.map(x => x.id === item.id ? { ...x, done: v } : x) })} />
+                    <span className="pf-row-text">{item.title}</span>
+                    <div className="pf-row-date">
+                      <DateField small value={item.due || null} lang={lang}
+                        onChange={(v) => onPatch({ checklist: task.checklist.map(x => x.id === item.id ? { ...x, due: v } : x) })}
+                        placeholder={L('تاريخ', 'Date')} ariaLabel={L('تاريخ البند', 'Item date')} />
+                    </div>
+                    <button className="pf-row-x" title={L('حذف', 'Delete')} onClick={() => onPatch({ checklist: task.checklist.filter(x => x.id !== item.id) })}><Icon name="x" size={12} /></button>
+                  </div>
+                ))}
+              </div>
+              <div className="pf-addrow">
+                <input className="input" value={checkText} placeholder={L('بند جديد واضغط إنتر…', 'New checklist item, press Enter…')}
+                  onChange={e => setCheckText(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCheck(); } }} />
+                <button className="btn" onClick={addCheck}><Icon name="plus" size={14} />{t('add')}</button>
+              </div>
             </div>
-            <div className="timer-row">
-              <button className={cls('btn btn-sm', running ? 'btn-danger' : 'btn-primary')} onClick={running ? stopTimer : startTimer}>
-                <Icon name={running ? 'stop' : 'play'} size={14} />{running ? t('timer_stop') : t('timer_start')}
-              </button>
-              <span className={cls('timer-clock', running && 'is-running')}>{fmtClock(tracked)}</span>
-              <div className="grow" />
-              <input className="input input-sm" type="number" min="0" step="5" style={{ width: 84 }} placeholder={t('minutes')}
-                value={manualMin} onChange={e => setManualMin(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addManual(); } }} />
-              <button className="btn btn-sm" onClick={addManual} title={t('add_manual')}><Icon name="plus" size={14} /></button>
-            </div>
-            {(task.timeEntries || []).length === 0 ? <div className="tiny muted">{t('no_entries')}</div> : (
-              <div className="time-entries">
-                {[...(task.timeEntries || [])].reverse().map(en => (
-                  <div key={en.id} className="time-entry">
-                    <Icon name="clock" size={13} />
-                    <span className="small grow truncate">
-                      {new Date(en.start).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' })}
-                      {en.manual ? ' · ' + L('يدوي', 'manual') : ''}
-                    </span>
-                    <span className="small">{fmtClock(en.secs)}</span>
-                    <button className="icon-btn" style={{ width: 22, height: 22 }}
-                      onClick={() => onPatch({ timeEntries: (task.timeEntries || []).filter(x => x.id !== en.id) })}><Icon name="x" size={11} /></button>
+
+            {(list.customFields || []).length > 0 && (
+              <div className="pf-sub-block">
+                <div className="pf-sub-head"><Icon name="settings" size={14} /><h4>{L('حقول مخصصة', 'Custom fields')}</h4></div>
+                <p className="pf-section-hint">{L('حقول خاصة بالقايمة دي بس.', 'Extra fields that belong to this list only.')}</p>
+                <div className="pf-grid">
+                  {list.customFields.map(f => (
+                    <Field key={f.id} label={f.name[lang] || f.name.ar}>
+                      {f.type === 'checkbox' ? (
+                        <label className="pf-check-line">
+                          <input type="checkbox" checked={!!(task.fields || {})[f.id]}
+                            onChange={e => onPatch({ fields: { ...(task.fields || {}), [f.id]: e.target.checked } }, { noHistory: true })} />
+                          <span className="small">{(task.fields || {})[f.id] ? L('تم', 'Yes') : L('لأ', 'No')}</span>
+                        </label>
+                      ) : f.type === 'dropdown' ? (
+                        <select className="select" value={(task.fields || {})[f.id] || ''}
+                          onChange={e => onPatch({ fields: { ...(task.fields || {}), [f.id]: e.target.value } }, { noHistory: true })}>
+                          <option value="">—</option>
+                          {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
+                        </select>
+                      ) : (
+                        <input className="input" type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
+                          value={(task.fields || {})[f.id] ?? ''}
+                          onChange={e => onPatch({ fields: { ...(task.fields || {}), [f.id]: f.type === 'number' ? Number(e.target.value) : e.target.value } }, { noHistory: true })} />
+                      )}
+                    </Field>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Section>
+
+          <Section icon="link" title={L('الاعتماديات', 'Dependencies')}
+            hint={L('المهمة دي مستنية المهام اللي تحت تخلص الأول.', 'This task waits for the tasks below to finish first.')}>
+            {depTasks.length === 0 ? <div className="pf-empty-line">{L('مفيش اعتماديات', 'No dependencies')}</div> : (
+              <div className="pf-rows">
+                {depTasks.map(d => (
+                  <div key={d.task.id} className="pf-row">
+                    <Icon name="alert" size={14} />
+                    <span className="pf-row-text pf-link" onClick={() => onOpenTask(d.task.id, d.list.id)}>{d.task.title}</span>
+                    <span className="pf-row-chip">{d.list.name}</span>
+                    <button className="pf-row-x" title={L('فك الارتباط', 'Unlink')}
+                      onClick={() => onPatch({ deps: (task.deps || []).filter(x => x !== d.task.id) })}><Icon name="x" size={12} /></button>
                   </div>
                 ))}
               </div>
             )}
-          </div>
-
-          <div className="sheet-section">
-            <div className="sheet-section-title"><Icon name="repeat" />{t('repeat')}</div>
-            <div className="repeat-row">
-              <select className="select input-sm" value={rec ? rec.freq : 'off'} onChange={e => {
-                const v = e.target.value;
-                if (v === 'off') onPatch({ recurrence: null });
-                else onPatch({ recurrence: { freq: v, interval: (rec && rec.interval) || 1, weekdays: (rec && rec.weekdays) || [] } });
-              }}>
-                <option value="off">{t('repeat_off')}</option>
-                <option value="daily">{t('freq_daily')}</option>
-                <option value="weekly">{t('freq_weekly')}</option>
-                <option value="monthly">{t('freq_monthly')}</option>
-                <option value="custom">{t('freq_custom')}</option>
-              </select>
-              {rec && (
-                <>
-                  <span className="tiny muted">{t('every')}</span>
-                  <input className="input input-sm" type="number" min="1" style={{ width: 62 }} value={rec.interval || 1}
-                    onChange={e => onPatch({ recurrence: { ...rec, interval: Math.max(1, Number(e.target.value) || 1) } })} />
-                  <span className="tiny muted">
-                    {rec.freq === 'weekly' ? ((rec.interval || 1) > 1 ? t('weeks') : t('week'))
-                      : rec.freq === 'monthly' ? ((rec.interval || 1) > 1 ? t('months') : t('month'))
-                        : ((rec.interval || 1) > 1 ? t('days') : t('day'))}
-                  </span>
-                </>
-              )}
-            </div>
-            {rec && rec.freq === 'weekly' && (
-              <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
-                {weekdays.map((nm, i) => (
-                  <button key={nm} className={cls('chip', (rec.weekdays || []).includes(i) && 'chip-accent')}
-                    onClick={() => {
-                      const cur = rec.weekdays || [];
-                      onPatch({ recurrence: { ...rec, weekdays: cur.includes(i) ? cur.filter(x => x !== i) : [...cur, i] } });
-                    }}>{nm}</button>
-                ))}
-              </div>
-            )}
-            {rec && (
-              <div className="tiny muted" style={{ marginTop: 8 }}>
-                {t('next_occurrence')}: {nextOccurrenceISO(task) ? fmtDate(nextOccurrenceISO(task), lang) : '—'}
-              </div>
-            )}
-          </div>
-
-          <div className="sheet-section">
-            <div className="sheet-section-title"><Icon name="list" />{t('task_desc')}</div>
-            <textarea className="textarea" value={task.desc} placeholder={t('task_desc_ph')}
-              onChange={e => onPatch({ desc: e.target.value }, { noHistory: true })} />
-          </div>
-
-          <div className="sheet-section">
-            <div className="sheet-section-title"><Icon name="subtask" />{t('subtasks')}
-              {(task.subtasks || []).length > 0 && <span className="muted tiny">{doneSubs}/{(task.subtasks || []).length}</span>}
-            </div>
-            {(task.subtasks || []).length > 0 && <div className="mb-2"><Progress value={pct} /></div>}
-            {(task.subtasks || []).map(sub => (
-              <div key={sub.id} className={cls('subtask-row', sub.done && 'is-done')}>
-                <Checkbox checked={sub.done} onChange={(v) => onPatch({ subtasks: task.subtasks.map(x => x.id === sub.id ? { ...x, done: v } : x) })} />
-                <span className="check-text">{sub.title}</span>
-                <button className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => onPatch({ subtasks: task.subtasks.filter(x => x.id !== sub.id) })}><Icon name="x" size={13} /></button>
-              </div>
-            ))}
-            <div className="sheet-section-title" style={{ marginTop: 14 }}><Icon name="check" />{L('تشيك ليست', 'Checklist')}
-              {((task.checklist || []).length > 0) && <span className="muted tiny">{(task.checklist || []).filter(x => x.done).length}/{(task.checklist || []).length}</span>}
-            </div>
-            {(task.checklist || []).map(item => (
-              <div key={item.id} className={cls('subtask-row', item.done && 'is-done')}>
-                <Checkbox checked={item.done} onChange={(v) => onPatch({ checklist: task.checklist.map(x => x.id === item.id ? { ...x, done: v } : x) })} />
-                <span className="check-text">{item.title}</span>
-                <input className="input input-sm" type="date" style={{ width: 130 }} value={item.due || ''}
-                  onChange={e => onPatch({ checklist: task.checklist.map(x => x.id === item.id ? { ...x, due: e.target.value || null } : x) })} />
-                <button className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => onPatch({ checklist: task.checklist.filter(x => x.id !== item.id) })}><Icon name="x" size={13} /></button>
-              </div>
-            ))}
-            <div className="row mt-2">
-              <input className="input input-sm" value={checkText} placeholder={L('عنصر في التشيك ليست…', 'Checklist item…')}
-                onChange={e => setCheckText(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') { const v = checkText.trim(); if (v) { onPatch({ checklist: [...(task.checklist || []), { id: uid('ck'), title: v, done: false, due: null }] }); setCheckText(''); } } }} />
-              <button className="btn btn-sm" onClick={() => { const v = checkText.trim(); if (!v) return; onPatch({ checklist: [...(task.checklist || []), { id: uid('ck'), title: v, done: false, due: null }] }); setCheckText(''); }}><Icon name="plus" size={14} /></button>
-            </div>
-
-            <div className="sheet-section-title" style={{ marginTop: 14 }}><Icon name="bell" />{L('تذكير', 'Reminder')}</div>
-            <input className="input input-sm" type="datetime-local" value={task.remindAt || ''}
-              onChange={e => onPatch({ remindAt: e.target.value || null, reminded: false })} />
-
-            <div className="row mt-2">
-              <input className="input input-sm" value={subText} placeholder={t('subtask_ph')}
-                onChange={e => setSubText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSub(); } }} />
-              <button className="btn btn-sm" onClick={addSub}><Icon name="plus" size={14} />{t('add')}</button>
-            </div>
-          </div>
-
-          <div className="sheet-section">
-            <div className="sheet-section-title"><Icon name="link" />{L('الاعتماديات', 'Dependencies')}</div>
-            {depTasks.length === 0 ? <div className="tiny muted">{L('مفيش اعتماديات', 'No dependencies')}</div> : depTasks.map(d => (
-              <div key={d.task.id} className="row" style={{ padding: '4px 0' }}>
-                <Icon name="alert" size={14} />
-                <span className="small grow truncate" onClick={() => onOpenTask(d.task.id, d.list.id)} style={{ cursor: 'pointer' }}>{d.task.title}</span>
-                <span className="tiny muted">{d.list.name}</span>
-                <button className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => onPatch({ deps: (task.deps || []).filter(x => x !== d.task.id) })}><Icon name="x" size={12} /></button>
-              </div>
-            ))}
-            <div className="row mt-2">
-              <select className="select input-sm" value={depPick} onChange={e => { setDepPick(e.target.value); if (e.target.value) { onPatch({ deps: [...(task.deps || []), e.target.value] }); setDepPick(''); } }}>
+            <div className="pf-addrow">
+              <select className="select" value={depPick} onChange={e => { setDepPick(e.target.value); if (e.target.value) { onPatch({ deps: [...(task.deps || []), e.target.value] }); setDepPick(''); } }}>
                 <option value="">{L('اربط بمهمة…', 'Link a task…')}</option>
                 {depOptions.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}
               </select>
             </div>
-          </div>
+          </Section>
 
-          <div className="sheet-section">
-            <div className="sheet-section-title"><Icon name="link" />{L('المرفقات', 'Attachments')}</div>
-            {(task.attachments || []).map(a => (
-              <div key={a.id} className="row" style={{ padding: '4px 0' }}>
-                <Icon name="link" size={14} />
-                <a className="small grow truncate" href={a.url} target="_blank" rel="noreferrer">{a.name}</a>
-                <button className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => onPatch({ attachments: task.attachments.filter(x => x.id !== a.id) })}><Icon name="x" size={12} /></button>
+          <Section icon="file" title={L('المرفقات', 'Attachments')}
+            hint={L('روابط أو ملفات صغيرة (أقل من 1.5 ميجا) بتتحفظ مع المهمة.', 'Links or small files (under 1.5 MB) saved with the task.')}>
+            {(task.attachments || []).length === 0 ? <div className="pf-empty-line">{L('مفيش مرفقات', 'No attachments')}</div> : (
+              <div className="pf-rows">
+                {(task.attachments || []).map(a => (
+                  <div key={a.id} className="pf-row">
+                    <Icon name="link" size={14} />
+                    <a className="pf-row-text pf-link" href={a.url} target="_blank" rel="noreferrer">{a.name}</a>
+                    <button className="pf-row-x" title={L('حذف', 'Delete')}
+                      onClick={() => onPatch({ attachments: task.attachments.filter(x => x.id !== a.id) })}><Icon name="x" size={12} /></button>
+                  </div>
+                ))}
               </div>
-            ))}
-            <div className="row mt-2">
-              <input className="input input-sm" placeholder="https://…" value={attUrl} onChange={e => setAttUrl(e.target.value)} />
-              <button className="btn btn-sm" onClick={() => {
+            )}
+            <div className="pf-addrow">
+              <input className="input" placeholder={L('الصق رابط…', 'Paste a link…')} value={attUrl} onChange={e => setAttUrl(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  const v = attUrl.trim(); if (!v) return;
+                  const url = v.startsWith('http') ? v : 'https://' + v;
+                  onPatch({ attachments: [...(task.attachments || []), { id: uid('at'), name: url, url }] });
+                  setAttUrl('');
+                }} />
+              <button className="btn" onClick={() => {
                 const v = attUrl.trim(); if (!v) return;
                 const url = v.startsWith('http') ? v : 'https://' + v;
                 onPatch({ attachments: [...(task.attachments || []), { id: uid('at'), name: url, url }] }); setAttUrl('');
-              }}><Icon name="plus" size={14} /></button>
+              }}><Icon name="plus" size={14} />{t('add')}</button>
               <input ref={fileInput} type="file" hidden onChange={async (e) => {
                 const f = e.target.files?.[0]; e.target.value = '';
                 if (!f) return;
@@ -315,74 +469,50 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
                 const data = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
                 onPatch({ attachments: [...(task.attachments || []), { id: uid('at'), name: f.name, url: data }] });
               }} />
-              <button className="btn btn-sm" title={L('ارفع ملف', 'Upload file')} onClick={() => fileInput.current?.click()}><Icon name="upload" size={14} /></button>
+              <button className="btn pf-upload" title={L('ارفع ملف', 'Upload file')} onClick={() => fileInput.current?.click()}>
+                <Icon name="upload" size={14} />{L('ملف', 'File')}
+              </button>
             </div>
-          </div>
+          </Section>
 
-          {(list.customFields || []).length > 0 && (
-            <div className="sheet-section">
-              <div className="sheet-section-title"><Icon name="settings" />{L('حقول مخصصة', 'Custom fields')}</div>
-              <div className="field-grid">
-                {list.customFields.map(f => (
-                  <div className="field" key={f.id}>
-                    <label className="label">{f.name[lang] || f.name.ar}</label>
-                    {f.type === 'checkbox' ? (
-                      <label className="row" style={{ gap: 6 }}>
-                        <input type="checkbox" checked={!!(task.fields || {})[f.id]}
-                          onChange={e => onPatch({ fields: { ...(task.fields || {}), [f.id]: e.target.checked } }, { noHistory: true })} />
-                        <span className="small">{(task.fields || {})[f.id] ? L('تم', 'Yes') : L('لأ', 'No')}</span>
-                      </label>
-                    ) : f.type === 'dropdown' ? (
-                      <select className="select input-sm" value={(task.fields || {})[f.id] || ''}
-                        onChange={e => onPatch({ fields: { ...(task.fields || {}), [f.id]: e.target.value } }, { noHistory: true })}>
-                        <option value="">—</option>
-                        {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
-                      </select>
-                    ) : (
-                      <input className="input input-sm" type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
-                        value={(task.fields || {})[f.id] ?? ''}
-                        onChange={e => onPatch({ fields: { ...(task.fields || {}), [f.id]: f.type === 'number' ? Number(e.target.value) : e.target.value } }, { noHistory: true })} />
-                    )}
+          <Section icon="edit" title={L('تعليقات', 'Comments')}
+            hint={L('ملاحظات ومناقشة على المهمة، الأحدث فوق.', 'Notes and discussion on the task, newest first.')}>
+            <div className="pf-addrow">
+              <input className="input" value={commentText} placeholder={L('اكتب تعليق واضغط إنتر…', 'Write a comment, press Enter…')}
+                onChange={e => setCommentText(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addComment(); } }} />
+              <button className="btn" onClick={addComment}><Icon name="plus" size={14} />{t('add')}</button>
+            </div>
+            {(task.comments || []).length === 0 ? <div className="pf-empty-line">{L('مفيش تعليقات لسه', 'No comments yet')}</div> : (
+              <div className="pf-comments">
+                {(task.comments || []).map(c => (
+                  <div key={c.id} className="pf-comment">
+                    <span className="avatar avatar-sm">{L('م', 'M')}</span>
+                    <div className="pf-comment-body">
+                      <div className="pf-comment-text">{renderMentions(c.text)}</div>
+                      <div className="pf-comment-meta">{fmtDayTime(c.at, lang)}</div>
+                    </div>
+                    <button className="pf-row-x" title={L('حذف', 'Delete')}
+                      onClick={() => onPatch({ comments: task.comments.filter(x => x.id !== c.id) })}><Icon name="x" size={12} /></button>
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+            )}
+          </Section>
 
-          <div className="sheet-section">
-            <div className="sheet-section-title"><Icon name="edit" />{L('تعليقات', 'Comments')}</div>
-            <div className="row mb-2">
-              <input className="input input-sm" value={commentText} placeholder={L('اكتب تعليق…', 'Write a comment…')}
-                onChange={e => setCommentText(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addComment(); } }} />
-              <button className="btn btn-sm" onClick={addComment}><Icon name="plus" size={14} /></button>
+          <Section icon="clock" title={t('activity')}>
+            <div className="pf-activity">
+              <div className="act"><Icon name="plus" size={14} />{t('created_at')} · {fmtDayTime(task.createdAt, lang)}</div>
+              <div className="act"><Icon name="edit" size={14} />{t('updated_at')} · {fmtDayTime(task.updatedAt, lang)}</div>
+              {task.due ? <div className="act"><Icon name="calendar" size={14} />{t('due')} · {fmtDay(task.due, lang)}</div> : null}
             </div>
-            {(task.comments || []).map(c => (
-              <div key={c.id} className="comment-row">
-                <span className="avatar avatar-sm">م</span>
-                <div className="grow">
-                  <div className="small">{c.text}</div>
-                  <div className="tiny muted">{new Date(c.at).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' })}</div>
-                </div>
-                <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => onPatch({ comments: task.comments.filter(x => x.id !== c.id) })}><Icon name="x" size={11} /></button>
-              </div>
-            ))}
-          </div>
+          </Section>
+        </div>
 
-          <div className="sheet-section">
-            <div className="sheet-section-title"><Icon name="clock" />{t('activity')}</div>
-            <div className="activity">
-              <div className="act"><Icon name="plus" />{t('created_at')} · {new Date(task.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</div>
-              <div className="act"><Icon name="edit" />{t('updated_at')} · {new Date(task.updatedAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</div>
-              {task.due ? <div className="act"><Icon name="calendar" />{t('due')} · {fmtDate(task.due, lang)}</div> : null}
-            </div>
-          </div>
-
-          <div className="row" style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-            <button className="btn btn-ghost btn-danger" onClick={onDelete}><Icon name="trash" size={15} />{t('delete')}</button>
-            <div className="grow" />
-            <button className="btn" onClick={onClose}>{t('close')}</button>
-          </div>
+        <div className="pf-foot">
+          <button className="btn btn-ghost btn-danger" onClick={onDelete}><Icon name="trash" size={15} />{t('delete')}</button>
+          <div className="grow" />
+          <button className="btn" onClick={onClose}>{t('close')}</button>
         </div>
       </aside>
     </>
