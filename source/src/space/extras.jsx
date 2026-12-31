@@ -811,6 +811,7 @@ export function FieldsDrawer({ open, onClose, list, update, lang, t }) {
                       <button className="icon-btn fd-mini" title={L('لأعلى', 'Move up')} onClick={() => moveField(f.id, -1)}><Icon name="chevron" size={12} /></button>
                       <button className="icon-btn fd-mini fd-flip" title={L('لأسفل', 'Move down')} onClick={() => moveField(f.id, 1)}><Icon name="chevron" size={12} /></button>
                       <button className="icon-btn fd-mini" title={L('تعديل', 'Edit')} onClick={() => startEdit(f)}><Icon name="edit" size={12} /></button>
+                      <button className="icon-btn fd-mini fd-danger" title={L('احذف الحقل', 'Delete field')} onClick={() => removeField(f.id)}><Icon name="trash" size={12} /></button>
                     </span>
                   )}
                   <button className={cls('fd-toggle', on && 'is-on')} disabled={f.locked} onClick={() => toggle(f)} title={f.locked ? L('مقفول', 'Locked') : ''}>
