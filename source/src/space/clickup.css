@@ -970,3 +970,58 @@ button.avatar { border: 0; cursor: pointer; }
 .pf-wb { display: flex; flex-direction: column; gap: 8px; }
 .pf-wb img { width: 100%; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); }
 .pf-wb-note { font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; white-space: pre-wrap; }
+
+/* ---- task panel: full-page layout with comments rail (ClickUp parity) ---- */
+.pf-sheet { width: min(1240px, 98vw) !important; }
+.pf-sheet .sheet-head { position: relative; }
+.pf-actions { display: flex; align-items: center; gap: 6px; }
+.pf-act { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line, #e6e7eb); background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.pf-act:hover { background: var(--hover, rgba(0,0,0,.05)); }
+.pf-menu { position: absolute; top: 46px; inset-inline-end: 54px; z-index: 40; width: 248px; padding: 6px; border-radius: 12px; border: 1px solid var(--line, #e6e7eb); background: var(--card, #fff); box-shadow: 0 18px 44px rgba(15,18,32,.18); }
+.pf-menu-row { display: flex; align-items: center; gap: 9px; width: 100%; height: 32px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.pf-menu-row:hover { background: var(--hover, rgba(0,0,0,.05)); }
+.pf-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; padding: 0 !important; }
+.pf-main { min-width: 0; padding: 16px 22px 26px; overflow: auto; }
+.pf-rail { min-width: 0; border-inline-start: 1px solid var(--line, #e6e7eb); padding: 14px 16px 20px; overflow: auto; background: var(--rail-bg, rgba(0,0,0,.015)); }
+.pf-rail .pf-section { margin-bottom: 18px; }
+.pf-stack { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin-top: 14px; }
+.pf-stack-btn { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--muted, #6b7280); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.pf-stack-btn:hover { background: var(--hover, rgba(0,0,0,.05)); color: inherit; }
+.pf-section.is-flash { animation: pf-flash .9s ease; border-radius: 10px; }
+@keyframes pf-flash { 0%, 100% { background: transparent; } 30% { background: rgba(124, 92, 255, .12); } }
+@media (max-width: 1100px) {
+  .pf-body { grid-template-columns: minmax(0, 1fr); }
+  .pf-rail { border-inline-start: 0; border-top: 1px solid var(--line, #e6e7eb); }
+}
+
+/* ---- unified control tokens ---- */
+:root {
+  --ctl-h: 32px;
+  --ctl-h-sm: 26px;
+  --ctl-radius: 8px;
+  --ctl-pad: 0 10px;
+  --ctl-font: 13px;
+  --ctl-border: 1px solid var(--line, #e6e7eb);
+  --ctl-bg: var(--card, #fff);
+  --ctl-focus: 0 0 0 3px rgba(124, 92, 255, .22);
+  --ctl-disabled-op: .55;
+}
+.input, .select, textarea.input, .date-input, .pf-input, .fd-input, .qc-input {
+  height: var(--ctl-h);
+  border-radius: var(--ctl-radius);
+  border: var(--ctl-border);
+  background: var(--ctl-bg);
+  padding: var(--ctl-pad);
+  font: inherit;
+  font-size: var(--ctl-font);
+}
+textarea.input { height: auto; min-height: 76px; padding: 8px 10px; line-height: 1.6; }
+.input:focus, .select:focus, textarea.input:focus, .date-input:focus, .pf-input:focus, .fd-input:focus, .qc-input:focus {
+  outline: none; box-shadow: var(--ctl-focus); border-color: var(--accent, #7c5cff);
+}
+.input:disabled, .select:disabled, textarea.input:disabled, .qc-input:disabled { opacity: var(--ctl-disabled-op); cursor: not-allowed; }
+.input:hover:not(:disabled), .select:hover:not(:disabled) { border-color: var(--line-strong, #cfd2da); }
+.chip, .pf-chip { height: var(--ctl-h-sm); border-radius: 999px; padding: 0 9px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+.pf-brain { display: flex; align-items: center; gap: 8px; height: 36px; margin: 6px 0 12px; padding: 0 10px; border: 1px dashed var(--line, #e6e7eb); border-radius: 10px; color: var(--muted, #6b7280); }
+.pf-brain-input { flex: 1; min-width: 0; height: 28px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; outline: none; }
+.pf-brain-hint { font-size: 11px; opacity: .7; white-space: nowrap; }

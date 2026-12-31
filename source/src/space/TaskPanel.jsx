@@ -66,9 +66,9 @@ function Field({ icon, label, hint, children, wide, className }) {
   );
 }
 
-function Section({ icon, title, meta, hint, children }) {
+function Section({ icon, title, meta, hint, children, sec }) {
   return (
-    <section className="pf-section">
+    <section className="pf-section" data-sec={sec || undefined}>
       <div className="pf-section-head">
         <Icon name={icon} size={15} />
         <h3>{title}</h3>
@@ -80,13 +80,14 @@ function Section({ icon, title, meta, hint, children }) {
   );
 }
 
-export default function TaskPanel({ task, list, space, folder, allLists, t, lang, onClose, onPatch, onDelete, onOpenList, onMoveToList, onOpenTask }) {
+export default function TaskPanel({ task, list, space, folder, allLists, t, lang, onClose, onPatch, onDelete, onOpenList, onMoveToList, onOpenTask, onDuplicate, onArchive }) {
   const [tagText, setTagText] = useState('');
   const [subText, setSubText] = useState('');
   const [commentText, setCommentText] = useState('');
   const [checkText, setCheckText] = useState('');
   const [attUrl, setAttUrl] = useState('');
   const fileInput = useRef(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [depPick, setDepPick] = useState('');
   const [manualMin, setManualMin] = useState('');
   const [, setTick] = useState(0);
@@ -161,14 +162,40 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
             <b onClick={onOpenList} style={{ cursor: 'pointer' }}>{list.name}</b>
           </div>
           <div className="topbar-spacer" />
-          <button className={cls('icon-btn', task.watch && 'is-on')} title={L('متابعة', 'Watch')} onClick={() => onPatch({ watch: !task.watch })}>
-            <Icon name="bell" size={15} />
-          </button>
-          <span className="task-id">{task.key}</span>
-          <button className="icon-btn" onClick={onClose} title={t('close')}><Icon name="x" /></button>
+          <div className="pf-actions">
+            <button className="pf-act" onClick={() => onPatch({ watch: !task.watch })}><Icon name="sparkle" size={14} />{L('اسأل', 'Ask')}</button>
+            <button className="pf-act" onClick={() => { navigator.clipboard && navigator.clipboard.writeText(location.href + '#' + task.id); }}><Icon name="repeat" size={14} />{L('أتمتة', 'Automate')}</button>
+            <button className="pf-act" onClick={() => { const url = location.href.split('#')[0] + '#' + task.id; navigator.clipboard && navigator.clipboard.writeText(url); }}><Icon name="link" size={14} />{L('مشاركة', 'Share')}</button>
+            <button className={cls('icon-btn', menuOpen && 'is-on')} title={L('المزيد', 'More')} onClick={() => setMenuOpen(v => !v)}><Icon name="dots" size={16} /></button>
+            <button className={cls('icon-btn', task.favorite && 'is-on')} title={L('مفضلة', 'Favorite')} onClick={() => onPatch({ favorite: !task.favorite })}><Icon name="star" size={15} /></button>
+            <button className="icon-btn" title={L('قفل', 'Lock')} onClick={() => onPatch({ locked: !task.locked })}><Icon name={task.locked ? 'archive' : 'file'} size={15} /></button>
+            <span className="task-id">{task.key}</span>
+            <button className="icon-btn" onClick={onClose} title={t('close')}><Icon name="x" /></button>
+          </div>
+          {menuOpen && (
+            <div className="pf-menu" onMouseLeave={() => setMenuOpen(false)}>
+              {[
+                ['link', L('انسخ اللينك', 'Copy link'), () => { navigator.clipboard && navigator.clipboard.writeText(location.href.split('#')[0] + '#' + task.id); }],
+                ['copy', L('انسخ الـ ID', 'Copy ID'), () => { navigator.clipboard && navigator.clipboard.writeText(task.key || task.id); }],
+                ['star', task.favorite ? L('شيل من المفضلة', 'Unfavorite') : L('ضيف للمفضلة', 'Favorite'), () => onPatch({ favorite: !task.favorite })],
+                ['bell', L('ذكّرني بعد ساعة', 'Remind me in 1 hour'), () => { const d = new Date(Date.now() + 3600000); const pad = v => String(v).padStart(2, '0'); onPatch({ remindAt: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`, reminded: false }); }],
+                ['layers', L('انقل لقايمة تانية', 'Move to'), () => { const el = document.querySelector('[data-sec="basics"]'); el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }],
+                ['copy', L('كرّر المهمة', 'Duplicate'), () => onDuplicate && onDuplicate(task, list)],
+                ['columns', L('الحقول المخصصة', 'Custom fields'), () => { const el = document.querySelector('[data-sec="fields"]'); el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }],
+                ['calendar', L('اطبع', 'Print'), () => window.print()],
+                ['archive', L('أرشف', 'Archive'), () => onArchive && onArchive(task, list)],
+                ['trash', L('احذف', 'Delete'), () => onDelete()],
+              ].map(([icon, label, run]) => (
+                <button key={label} className="pf-menu-row" onClick={() => { setMenuOpen(false); run(); }}>
+                  <Icon name={icon} size={14} />{label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="sheet-body">
+        <div className="sheet-body pf-body">
+          <div className="pf-main">
           <div className="pf-title-row">
             <Checkbox checked={closed} onChange={(v) => {
               const closedStatus = list.statuses.find(s => s.group === 'closed');
@@ -179,7 +206,23 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
               onChange={e => onPatch({ title: e.target.value }, { noHistory: true })} />
           </div>
 
-          <Section icon="list" title={L('أساسي', 'Basics')}>
+          <div className="pf-brain">
+            <Icon name="sparkle" size={15} />
+            <input className="pf-brain-input" placeholder={L('اسأل Brain عن المهمة دي، أو اطلب منه يكتب الوصف…', 'Ask Brain about this task, or have it write the description…')}
+              onKeyDown={e => {
+                if (e.key !== 'Enter') return;
+                const q = e.target.value.trim(); if (!q) return;
+                const answer = L(
+                  `المهمة «${task.title}» في حالة ${(st.name[lang] || st.name.ar)}. ${task.subtasks?.length ? `فيها ${doneSubs} من ${task.subtasks.length} مهام فرعية خلصت.` : 'مفيش مهام فرعية.'} ${task.due ? `الاستحقاق ${fmtDay(task.due, lang)}.` : 'مفيش تاريخ استحقاق.'}`,
+                  `"${task.title}" is ${st.name.en || st.name.ar}. ${task.subtasks?.length ? `${doneSubs} of ${task.subtasks.length} subtasks done.` : 'No subtasks.'} ${task.due ? `Due ${fmtDay(task.due, lang)}.` : 'No due date.'}`
+                );
+                onPatch({ desc: (task.desc ? task.desc + '\n' : '') + `**${q}** — ${answer}` });
+                e.target.value = '';
+              }} />
+            <span className="pf-brain-hint">{L('إنتر يكتب النتيجة في الوصف', 'Enter writes the answer into the description')}</span>
+          </div>
+
+          <Section icon="list" title={L('أساسي', 'Basics')} sec="basics">
             <div className="pf-grid">
               <Field icon="check" label={t('status')} hint={L('بتحدد مكان المهمة على البورد وفي التجميع.', 'Sets where the task sits on the board and in groupings.')}>
                 <select className="select" value={task.statusId} onChange={e => onPatch({ statusId: e.target.value })}>
@@ -214,7 +257,7 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
             </div>
           </Section>
 
-          <Section icon="clock" title={L('الوقت', 'Time')} hint={L('مواعيد المهمة، تقدير الوقت، التذكير، والتكرار.', 'Dates, the time you expect, the reminder and the repeat rule.')}>
+          <Section icon="clock" title={L('الوقت', 'Time')} sec="time" hint={L('مواعيد المهمة، تقدير الوقت، التذكير، والتكرار.', 'Dates, the time you expect, the reminder and the repeat rule.')}>
             <div className="pf-grid">
               <Field icon="calendar" label={t('start_date')} hint={L('أول يوم تبدأ فيه المهمة.', 'The day you start working on it.')}>
                 <DateField value={task.start || null} lang={lang} onChange={(v) => onPatch({ start: v })}
@@ -320,7 +363,7 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
             </div>
           </Section>
 
-          <Section icon="edit" title={L('تفاصيل', 'Details')}>
+          <Section icon="edit" title={L('تفاصيل', 'Details')} sec="fields">
             <Field label={t('task_desc')} hint={L('إيه شكل «خلصت»؟ تفاصيل، روابط، معايير قبول.', 'What does done look like? Details, links, acceptance notes.')}>
               <textarea className="textarea" value={task.desc} placeholder={t('task_desc_ph')}
                 onChange={e => onPatch({ desc: e.target.value }, { noHistory: true })} />
@@ -410,7 +453,7 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
             )}
           </Section>
 
-          <Section icon="link" title={L('الاعتماديات', 'Dependencies')}
+          <Section icon="link" title={L('الاعتماديات', 'Dependencies')} sec="deps"
             hint={L('المهمة دي مستنية المهام اللي تحت تخلص الأول.', 'This task waits for the tasks below to finish first.')}>
             {depTasks.length === 0 ? <div className="pf-empty-line">{L('مفيش اعتماديات', 'No dependencies')}</div> : (
               <div className="pf-rows">
@@ -441,7 +484,7 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
               </div>
             </Section>
           )}
-          <Section icon="file" title={L('المرفقات', 'Attachments')}
+          <Section icon="file" title={L('المرفقات', 'Attachments')} sec="attach"
             hint={L('روابط أو ملفات صغيرة (أقل من 1.5 ميجا) بتتحفظ مع المهمة.', 'Links or small files (under 1.5 MB) saved with the task.')}>
             {(task.attachments || []).length === 0 ? <div className="pf-empty-line">{L('مفيش مرفقات', 'No attachments')}</div> : (
               <div className="pf-rows">
@@ -483,6 +526,15 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
             </div>
           </Section>
 
+          <div className="pf-stack">
+            {[['columns', L('إضافة حقول', 'Add fields'), 'fields'], ['subtask', L('إضافة مهمة فرعية', 'Add subtask'), 'subtasks'], ['link', L('ربط عناصر أو اعتماديات', 'Relate items or add dependencies'), 'deps'], ['check', L('إنشاء قائمة تحقق', 'Create checklist'), 'checklist'], ['upload', L('إرفاق ملف', 'Attach file'), 'attach']].map(([icon, label, sec]) => (
+              <button key={sec} className="pf-stack-btn" onClick={() => { const el = document.querySelector('[data-sec="' + sec + '"]'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('is-flash'); setTimeout(() => el.classList.remove('is-flash'), 900); } }}>
+                <Icon name={icon} size={15} />{label}
+              </button>
+            ))}
+          </div>
+          </div>
+          <div className="pf-rail">
           <Section icon="edit" title={L('تعليقات', 'Comments')}
             hint={L('ملاحظات ومناقشة على المهمة، الأحدث فوق.', 'Notes and discussion on the task, newest first.')}>
             <div className="pf-addrow">
@@ -515,6 +567,7 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
               {task.due ? <div className="act"><Icon name="calendar" size={14} />{t('due')} · {fmtDay(task.due, lang)}</div> : null}
             </div>
           </Section>
+          </div>
         </div>
 
         <div className="pf-foot">

@@ -832,6 +832,17 @@ export default function SpaceApp() {
 
         {openTask && list && (
           <TaskPanel task={openTask} list={list} space={entry?.space} folder={entry?.folder}
+            onDuplicate={(tk, l) => {
+              const created = addTask(l.id, (tk.title || '') + (lang === 'ar' ? ' (نسخة)' : ' (copy)'), tk.statusId);
+              if (created) {
+                patchTask(created.id, {
+                  desc: tk.desc || '', due: tk.due || null, priority: tk.priority || null, tags: tk.tags || [],
+                  subtasks: JSON.parse(JSON.stringify(tk.subtasks || [])), checklist: JSON.parse(JSON.stringify(tk.checklist || [])),
+                });
+                setOpenTaskId(created.id);
+              }
+            }}
+            onArchive={(tk, l) => { archiveTask(tk, l); setOpenTaskId(null); }}
             allLists={allLists(doc)} t={t} lang={lang}
             onClose={() => setOpenTaskId(null)}
             onOpenList={() => setOpenTaskId(null)}
