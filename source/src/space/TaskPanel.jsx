@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon, cls, Checkbox, Progress } from '../shared/ui';
-import { PRIORITIES, statusOf, isClosed } from './seed';
+import { PRIORITIES, statusOf, isClosed, totalTracked, fmtClock, nextOccurrenceISO } from './seed';
 import { uid, fmtDate } from '../shared/store';
 
 const renderMentions = (text) => String(text || '').split(/(@[\w\u0600-\u06FF._-]+)/g).map((part, i) => (
@@ -15,6 +15,8 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
   const [attUrl, setAttUrl] = useState('');
   const fileInput = useRef(null);
   const [depPick, setDepPick] = useState('');
+  const [manualMin, setManualMin] = useState('');
+  const [, setTick] = useState(0);
   const ref = useRef(null);
   const L = (ar, en) => (lang === 'ar' ? ar : en);
 
@@ -26,6 +28,34 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
 
   const st = statusOf(list, task.statusId);
   const closed = isClosed(st);
+  const running = !!task.timerStartedAt;
+  const tracked = totalTracked(task);
+  const rec = task.recurrence;
+  const weekdays = lang === 'ar' ? ['أحد', 'اثنين', 'ثلاثا', 'أربعا', 'خميس', 'جمعة', 'سبت'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  /* the running timer only needs a local tick to redraw the clock */
+  useEffect(() => {
+    if (!running) return;
+    const iv = setInterval(() => setTick(x => x + 1), 1000);
+    return () => clearInterval(iv);
+  }, [running]);
+
+  const startTimer = () => onPatch({ timerStartedAt: new Date().toISOString() });
+  const stopTimer = () => {
+    const startedAt = task.timerStartedAt ? new Date(task.timerStartedAt).getTime() : Date.now();
+    const endedAt = Date.now();
+    const secs = Math.max(1, Math.round((endedAt - startedAt) / 1000));
+    onPatch({
+      timerStartedAt: null,
+      timeEntries: [...(task.timeEntries || []), { id: uid('te'), start: new Date(startedAt).toISOString(), end: new Date(endedAt).toISOString(), secs }],
+    });
+  };
+  const addManual = () => {
+    const m = Number(manualMin);
+    if (!m) return;
+    onPatch({ timeEntries: [...(task.timeEntries || []), { id: uid('te'), start: new Date().toISOString(), end: new Date().toISOString(), secs: Math.round(m * 60), manual: true }] });
+    setManualMin('');
+  };
   const doneSubs = (task.subtasks || []).filter(s => s.done).length;
   const pct = (task.subtasks || []).length ? Math.round((doneSubs / task.subtasks.length) * 100) : 0;
 
@@ -99,10 +129,6 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
               <input type="number" min="0" step="0.5" className="input input-sm" value={task.estimate ?? ''} onChange={e => onPatch({ estimate: e.target.value ? Number(e.target.value) : null })} />
             </div>
             <div className="field">
-              <label className="label"><Icon name="clock" />{L('الوقت المسجل (س)', 'Tracked (h)')}</label>
-              <input type="number" min="0" step="0.5" className="input input-sm" value={task.tracked ?? ''} onChange={e => onPatch({ tracked: e.target.value ? Number(e.target.value) : null })} />
-            </div>
-            <div className="field">
               <label className="label"><Icon name="list" />{L('القايمة', 'List')}</label>
               <select className="select input-sm" value={list.id} onChange={e => onMoveToList(e.target.value)}>
                 {allLists.map(e => <option key={e.list.id} value={e.list.id}>{e.space.name} · {e.list.name}</option>)}
@@ -120,6 +146,84 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
                   onChange={e => setTagText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} />
               </div>
             </div>
+          </div>
+
+          <div className="sheet-section">
+            <div className="sheet-section-title"><Icon name="clock" />{t('time_tracking')}
+              <span className="muted tiny">{fmtClock(tracked)}</span>
+            </div>
+            <div className="timer-row">
+              <button className={cls('btn btn-sm', running ? 'btn-danger' : 'btn-primary')} onClick={running ? stopTimer : startTimer}>
+                <Icon name={running ? 'stop' : 'play'} size={14} />{running ? t('timer_stop') : t('timer_start')}
+              </button>
+              <span className={cls('timer-clock', running && 'is-running')}>{fmtClock(tracked)}</span>
+              <div className="grow" />
+              <input className="input input-sm" type="number" min="0" step="5" style={{ width: 84 }} placeholder={t('minutes')}
+                value={manualMin} onChange={e => setManualMin(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addManual(); } }} />
+              <button className="btn btn-sm" onClick={addManual} title={t('add_manual')}><Icon name="plus" size={14} /></button>
+            </div>
+            {(task.timeEntries || []).length === 0 ? <div className="tiny muted">{t('no_entries')}</div> : (
+              <div className="time-entries">
+                {[...(task.timeEntries || [])].reverse().map(en => (
+                  <div key={en.id} className="time-entry">
+                    <Icon name="clock" size={13} />
+                    <span className="small grow truncate">
+                      {new Date(en.start).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' })}
+                      {en.manual ? ' · ' + L('يدوي', 'manual') : ''}
+                    </span>
+                    <span className="small">{fmtClock(en.secs)}</span>
+                    <button className="icon-btn" style={{ width: 22, height: 22 }}
+                      onClick={() => onPatch({ timeEntries: (task.timeEntries || []).filter(x => x.id !== en.id) })}><Icon name="x" size={11} /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="sheet-section">
+            <div className="sheet-section-title"><Icon name="repeat" />{t('repeat')}</div>
+            <div className="repeat-row">
+              <select className="select input-sm" value={rec ? rec.freq : 'off'} onChange={e => {
+                const v = e.target.value;
+                if (v === 'off') onPatch({ recurrence: null });
+                else onPatch({ recurrence: { freq: v, interval: (rec && rec.interval) || 1, weekdays: (rec && rec.weekdays) || [] } });
+              }}>
+                <option value="off">{t('repeat_off')}</option>
+                <option value="daily">{t('freq_daily')}</option>
+                <option value="weekly">{t('freq_weekly')}</option>
+                <option value="monthly">{t('freq_monthly')}</option>
+                <option value="custom">{t('freq_custom')}</option>
+              </select>
+              {rec && (
+                <>
+                  <span className="tiny muted">{t('every')}</span>
+                  <input className="input input-sm" type="number" min="1" style={{ width: 62 }} value={rec.interval || 1}
+                    onChange={e => onPatch({ recurrence: { ...rec, interval: Math.max(1, Number(e.target.value) || 1) } })} />
+                  <span className="tiny muted">
+                    {rec.freq === 'weekly' ? ((rec.interval || 1) > 1 ? t('weeks') : t('week'))
+                      : rec.freq === 'monthly' ? ((rec.interval || 1) > 1 ? t('months') : t('month'))
+                        : ((rec.interval || 1) > 1 ? t('days') : t('day'))}
+                  </span>
+                </>
+              )}
+            </div>
+            {rec && rec.freq === 'weekly' && (
+              <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
+                {weekdays.map((nm, i) => (
+                  <button key={nm} className={cls('chip', (rec.weekdays || []).includes(i) && 'chip-accent')}
+                    onClick={() => {
+                      const cur = rec.weekdays || [];
+                      onPatch({ recurrence: { ...rec, weekdays: cur.includes(i) ? cur.filter(x => x !== i) : [...cur, i] } });
+                    }}>{nm}</button>
+                ))}
+              </div>
+            )}
+            {rec && (
+              <div className="tiny muted" style={{ marginTop: 8 }}>
+                {t('next_occurrence')}: {nextOccurrenceISO(task) ? fmtDate(nextOccurrenceISO(task), lang) : '—'}
+              </div>
+            )}
           </div>
 
           <div className="sheet-section">

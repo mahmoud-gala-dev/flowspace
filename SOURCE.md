@@ -15,7 +15,7 @@ Publishing: copy `dist/space-min/assets/*.js` to `app.js` and `dist/space-min/as
 Tests (no dependencies, Node 18+):
 
 ```bash
-cd source && node --test tests/*.test.mjs     # 8 tests
+cd source && node --test tests/*.test.mjs     # 15 tests
 ```
 
 Layout: `src/shared` (store, i18n, UI kit, drag & drop) + `src/space` (space app, views, task

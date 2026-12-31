@@ -1,4 +1,9 @@
 import { uid, todayISO } from '../shared/store';
+import { RECUR_FREQS, nextOccurrenceISO, totalTracked, fmtClock, fmtHours } from './recurrence.js';
+
+export { RECUR_FREQS, nextOccurrenceISO, totalTracked, fmtClock, fmtHours };
+
+const isoOf = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 export const STATUS_COLORS = ['#87909E', '#1090E0', '#F0A800', '#2E9E5B', '#7B68EE', '#D6362F', '#00B8A9', '#E8830C'];
 export const SPACE_COLORS = ['#7B68EE', '#1090E0', '#2E9E5B', '#F0A800', '#D6362F', '#00B8A9', '#E8830C', '#87909E'];
@@ -35,6 +40,10 @@ export function newTask(title, statusId, key, extra = {}) {
     estimate: null,
     tracked: null,
     deps: [],
+    recurrence: null,          // { freq: daily|weekly|monthly|custom, interval, weekdays:[] }
+    timeEntries: [],           // [{ id, start, end, secs }]
+    timerStartedAt: null,      // ISO timestamp while a timer runs
+    closedAt: null,            // ISO timestamp set when the task moves to a closed status
     attachments: [],
     comments: [],
     fields: {},
@@ -87,7 +96,27 @@ export function seedSpace() {
   ];
   const learn = { id: uid('sp'), name: 'تعلّم', color: '#1090E0', folders: [], lists: [listC] };
 
-  return { version: 1, counter: 10, spaces: [work, learn], updatedAt: new Date().toISOString() };
+  const docs = [{
+    id: uid('doc'), spaceId: work.id, title: 'ملاحظات الاجتماع الأسبوعي',
+    body: 'الاجتماع كل يوم أحد الساعة 10.\n\n- مراجعة مهام الأسبوع اللي فات\n- اللي متأخر وسببه\n- أول 3 حاجات للأسبوع الجاي',
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+  }];
+  const goals = [
+    { id: uid('goal'), name: 'أخلّص 10 مهام كل أسبوع', type: 'tasks', period: 'week', spaceId: null, target: 10, value: 0, createdAt: new Date().toISOString() },
+    { id: uid('goal'), name: '5 ساعات شغل مسجّل كل أسبوع', type: 'time', period: 'week', spaceId: null, target: 5, value: 0, createdAt: new Date().toISOString() },
+  ];
+  const forms = [{
+    id: uid('form'), name: 'طلب جديد', listId: listB.id,
+    fields: [
+      { id: uid('fld'), label: 'اسم الطلب', type: 'text', required: true, options: [] },
+      { id: uid('fld'), label: 'التفاصيل', type: 'long', required: false, options: [] },
+      { id: uid('fld'), label: 'مطلوب امتى', type: 'date', required: false, options: [] },
+      { id: uid('fld'), label: 'الأولوية', type: 'priority', required: false, options: [] },
+    ],
+    submissions: [], createdAt: new Date().toISOString(),
+  }];
+
+  return { version: 1, counter: 10, spaces: [work, learn], docs, goals, forms, updatedAt: new Date().toISOString() };
 }
 
 /** Walks the tree and returns { space, folder, list, spaceId, folderId } for a list id. */
@@ -128,3 +157,34 @@ export function taskDueState(task, list) {
   const diff = (new Date(task.due + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000;
   return diff <= 2 ? 'soon' : '';
 }
+
+/* When a repeating task is completed, put its next occurrence in the same list. */
+export function spawnNextOccurrence(d, listId, task) {
+  const e = findList(d, listId);
+  if (!e || !task.recurrence) return null;
+  const openStatus = (e.list.statuses || []).find(s => s.group === 'notstarted') || (e.list.statuses || [])[0];
+  const nextDue = nextOccurrenceISO(task);
+  let nextStart = null;
+  if (task.start && task.due && nextDue) {
+    const gap = Math.round((new Date(task.due + 'T00:00:00') - new Date(task.start + 'T00:00:00')) / 86400000);
+    const s = new Date(nextDue + 'T00:00:00'); s.setDate(s.getDate() - gap);
+    nextStart = isoOf(s);
+  }
+  d.counter = (d.counter || 0) + 1;
+  const next = newTask(task.title, openStatus.id, 'CU-' + d.counter, {
+    desc: task.desc || '',
+    priority: task.priority || null,
+    tags: [...(task.tags || [])],
+    start: nextStart,
+    due: nextDue,
+    estimate: task.estimate ?? null,
+    fields: { ...(task.fields || {}) },
+    subtasks: (task.subtasks || []).map(s => ({ ...s, id: uid('s'), done: false })),
+    checklist: (task.checklist || []).map(c => ({ ...c, id: uid('ck'), done: false })),
+    recurrence: { ...task.recurrence },
+  });
+  next.repeatOf = task.id;
+  e.list.tasks.unshift(next);
+  return next;
+}
+

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Icon, cls, EmptyState, Checkbox } from '../shared/ui';
-import { PRIORITIES, statusOf, isClosed, taskDueState } from './seed';
+import { PRIORITIES, statusOf, isClosed, taskDueState, totalTracked, fmtClock } from './seed';
 import { fmtDate, todayISO } from '../shared/store';
 
 const iso = (d) => { const x = new Date(d); return x.toISOString().slice(0, 10); };
@@ -126,6 +126,8 @@ export function BoardView({ entry, t, lang, dnd, onOpen, onPatch, onAdd, hideDon
                       <span className="ico"><Icon name="flag" style={{ color: prioColor(task.priority) }} />{task.priority ? t(task.priority) : ''}</span>
                       {task.due && <span className={cls('ico', taskDueState(task, list) === 'overdue' && 'overdue')}><Icon name="calendar" />{fmtDate(task.due, lang)}</span>}
                       {(task.subtasks || []).length > 0 && <span className="ico"><Icon name="subtask" />{(task.subtasks || []).filter(s => s.done).length}/{(task.subtasks || []).length}</span>}
+                      {task.recurrence && <span className="ico"><Icon name="repeat" /></span>}
+                      {totalTracked(task) > 0 && <span className="ico"><Icon name="clock" />{fmtClock(totalTracked(task))}</span>}
                       {(task.tags || []).slice(0, 1).map(tag => <span key={tag} className="tag">{tag}</span>)}
                     </div>
                   </article>
@@ -320,7 +322,11 @@ function TaskRow({ task, list, t, lang, menu, hideStatus, onOpen, onPatch, onBeg
         { label: t('delete'), icon: 'trash', danger: true, onClick: () => onPatch({ __delete: true }) },
       ])}>
       <Checkbox checked={closed} onChange={() => onPatch({ statusId: closed ? list.statuses[0].id : list.statuses[list.statuses.length - 1].id })} />
-      <div className="task-name"><span className="truncate">{task.title || '—'}</span></div>
+      <div className="task-name">
+        <span className="truncate">{task.title || '—'}</span>
+        {task.recurrence ? <span className="ico muted" title={t('repeats')}><Icon name="repeat" size={13} /></span> : null}
+        {totalTracked(task) > 0 ? <span className="ico muted"><Icon name="clock" size={13} />{fmtClock(totalTracked(task))}</span> : null}
+      </div>
       {!hideStatus && (
         <div className="task-cell hide-sm">
           <span className="status-pill" style={{ background: st.color }}><span className="dot" />{st.name[lang] || st.name.ar}</span>

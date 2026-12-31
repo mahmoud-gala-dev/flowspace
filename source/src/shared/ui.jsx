@@ -47,6 +47,12 @@ const P = {
   calendarCheck: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
   drag: 'M12 3v18M3 12h18M12 3l-2 2M12 3l2 2M12 21l-2-2M12 21l2-2M3 12l2-2M3 12l2 2M21 12l-2-2M21 12l-2 2',
   image: 'M3 5h18v14H3zM8.5 10.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM21 16.5l-5.5-5.5L9 17.5M3 18.5l4-4',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+  form: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h4',
+  target: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 16.5a4.5 4.5 0 100-9 4.5 4.5 0 000 9zM12 13a1 1 0 100-2 1 1 0 000 2z',
+  play: 'M7 5l12 7-12 7z',
+  stop: 'M7 7h10v10H7z',
+  repeat: 'M4 10V8a4 4 0 014-4h9M17 4l3 3-3 3M20 14v2a4 4 0 01-4 4H7M7 20l-3-3 3-3',
 };
 
 export function Icon({ name, size = 18, className = '', style }) {

@@ -6,7 +6,8 @@ import {
   CommandPalette, Modal, EmptyState, ThemeToggle, LangToggle, Checkbox,
 } from '../shared/ui';
 import { useDnd } from '../shared/dnd';
-import { seedSpace, findList, allLists, newTask, newList, statusOf, isClosed, taskDueState, SPACE_COLORS, STATUS_COLORS, PRIORITIES, GROUP_ORDER } from './seed';
+import { seedSpace, findList, allLists, newTask, newList, statusOf, isClosed, taskDueState, SPACE_COLORS, STATUS_COLORS, PRIORITIES, GROUP_ORDER, spawnNextOccurrence } from './seed';
+import { DocsView, GoalsView, FormsView } from './productivity';
 import { ListView, BoardView, CalendarView, GanttView } from './Views';
 import { AutomationsModal, TableView, FieldsEditor, NotifPanel, Dashboard } from './extras';
 import { CU_THEMES, CU_LOCATION_COLORS, SPACE_ICONS, DEFAULT_THEME, applyTheme, resolveAppearance, themeName } from './themes';
@@ -109,18 +110,37 @@ export default function SpaceApp() {
     return task;
   };
   const patchTask = (taskId, patch, opts) => update(d => {
-    const e = findList(d, list.id);
-    const task = e?.list.tasks.find(x => x.id === taskId);
+    const e = (list && findList(d, list.id)) || null;
+    let task = e ? e.list.tasks.find(x => x.id === taskId) : null;
+    let ownerListId = e ? e.list.id : null;
+    if (!task) {
+      for (const it of allLists(d)) {
+        const found = it.list.tasks.find(x => x.id === taskId);
+        if (found) { task = found; ownerListId = it.list.id; break; }
+      }
+    }
     if (!task) return;
     Object.assign(task, patch, { updatedAt: new Date().toISOString() });
-    if (patch.statusId) runAutomations(d, task, patch.statusId);
+    if (patch.statusId) {
+      const st = statusOf(findList(d, ownerListId).list, patch.statusId);
+      const closedNow = isClosed(st);
+      const wasClosed = !!task.closedAt;
+      if (closedNow) { if (!task.closedAt) task.closedAt = new Date().toISOString(); }
+      else task.closedAt = null;
+      runAutomations(d, task, patch.statusId, ownerListId);
+      /* ClickUp behaviour: finishing a repeating task drops the next occurrence into the same list. */
+      if (closedNow && !wasClosed && task.recurrence) {
+        const next = spawnNextOccurrence(d, ownerListId, task);
+        if (next) pushNotif(d, (lang === 'ar' ? 'اتعملت النسخة الجديدة من «' : 'Next occurrence created for «') + task.title + '» · ' + (next.due || ''));
+      }
+    }
   }, opts);
 
   const pushNotif = (d, text) => {
     d.notifs = [{ id: 'n-' + Math.random().toString(36).slice(2, 9), text, at: new Date().toISOString(), read: false }, ...(d.notifs || [])].slice(0, 60);
   };
 
-  const runAutomations = (d, task, statusId) => {
+  const runAutomations = (d, task, statusId, listId) => {
     const rules = (d.automations || []).filter(r => r.when && r.when.status === statusId);
     rules.forEach(r => {
       const v = r.then || {};
@@ -128,7 +148,7 @@ export default function SpaceApp() {
       else if (v.kind === 'due') { const dt = new Date(); dt.setDate(dt.getDate() + Number(v.value || 0)); task.due = dt.toISOString().slice(0, 10); }
       else if (v.kind === 'tag' && v.value) task.tags = [...new Set([...(task.tags || []), v.value])];
       else if (v.kind === 'move' && v.value) {
-        const from = findList(d, list.id); const to = findList(d, v.value);
+        const from = findList(d, listId || (list && list.id)); const to = findList(d, v.value);
         if (from && to && to.list.id !== from.list.id) {
           from.list.tasks = from.list.tasks.filter(x => x.id !== task.id);
           to.list.tasks.unshift(task);
@@ -326,6 +346,17 @@ export default function SpaceApp() {
             </button>
 
             <div className="rail-group">
+              <div className="rail-label"><span>{t('workspace')}</span></div>
+              {[['docs', t('docs'), 'file', (doc.docs || []).length], ['goals', t('goals'), 'target', (doc.goals || []).length], ['forms', t('forms'), 'form', (doc.forms || []).length]].map(([id, label, icon, count]) => (
+                <button key={id} className={cls('rail-item', sel.type === id && 'is-active')}
+                  onClick={() => { setSel({ type: id, listId: null }); setRailOpen(false); }}>
+                  <Icon name={icon} />{label}
+                  {count > 0 && <span className="count">{count}</span>}
+                </button>
+              ))}
+            </div>
+
+            <div className="rail-group">
               <div className="rail-label">
                 <span>{t('spaces')}</span>
                 <button className="icon-btn" style={{ width: 22, height: 22 }} title={t('add_space')}
@@ -442,7 +473,7 @@ export default function SpaceApp() {
                   {entry.folder ? <><span>{entry.folder.name}</span><Icon name="chevron" /></> : null}
                   <b>{list.name}</b>
                 </>
-              ) : <b>{t('home')}</b>}
+              ) : <b>{sel.type === 'docs' ? t('docs') : sel.type === 'goals' ? t('goals') : sel.type === 'forms' ? t('forms') : t('home')}</b>}
             </div>
             <div className="topbar-spacer" />
             <button className="icon-btn" onClick={() => setPaletteOpen(true)} title={t('search')}><Icon name="search" /></button>
@@ -523,7 +554,7 @@ export default function SpaceApp() {
             </>
           )}
 
-          {!entry && (
+          {!entry && sel.type === 'home' && (
             <div className="view-scroll">
               <div className="home-wrap">
                 <div className="home-title">{t('my_work')}</div>
@@ -560,6 +591,10 @@ export default function SpaceApp() {
             </div>
           )}
         </main>
+
+        {sel.type === 'docs' && <div className="view-scroll"><DocsView doc={doc} update={update} lang={lang} t={t} /></div>}
+        {sel.type === 'goals' && <div className="view-scroll"><GoalsView doc={doc} update={update} lang={lang} t={t} /></div>}
+        {sel.type === 'forms' && <div className="view-scroll"><FormsView doc={doc} update={update} lang={lang} t={t} toast={(m) => toasts.push(m)} /></div>}
 
         {openTask && list && (
           <TaskPanel task={openTask} list={list} space={entry?.space} folder={entry?.folder}
