@@ -9,7 +9,7 @@ import { useDnd } from '../shared/dnd';
 import { seedSpace, findList, allLists, newTask, newList, statusOf, isClosed, taskDueState, SPACE_COLORS, STATUS_COLORS, PRIORITIES, GROUP_ORDER, spawnNextOccurrence } from './seed';
 import { DocsView, GoalsView, FormsView } from './productivity';
 import { ListView, BoardView, CalendarView, GanttView } from './Views';
-import { AutomationsModal, TableView, FieldsEditor, NotifPanel, Dashboard, ArchiveView, InboxView, ActivityView, TemplatePicker, askNotifyPermission } from './extras';
+import { AutomationsModal, TableView, FieldsEditor, NotifPanel, Dashboard, ArchiveView, InboxView, ActivityView, TemplatePicker, FieldsDrawer, askNotifyPermission } from './extras';
 import { CU_THEMES, CU_LOCATION_COLORS, SPACE_ICONS, DEFAULT_THEME, applyTheme, resolveAppearance, themeName } from './themes';
 import TaskPanel from './TaskPanel';
 import QuickCreate from './QuickCreate';
@@ -672,7 +672,7 @@ export default function SpaceApp() {
                 <button className="icon-btn" title={t('statuses')} onClick={() => setStatusDialog(list.id)}><Icon name="settings" /></button>
               </div>
               <div className="toolbar">
-                <button className="tool-btn" onClick={() => setFieldsOpen(true)}><Icon name="columns" />{lang === 'ar' ? 'أعمدة' : 'Columns'}</button>
+                <button className={cls('tool-btn', fieldsOpen && 'is-on')} onClick={() => setFieldsOpen(v => !v)}><Icon name="columns" />{lang === 'ar' ? 'أعمدة' : 'Columns'}</button>
                 <span className="toolbar-sep" />
                 <button className={cls('tool-btn', savedViews.length && 'is-on')} onClick={(e) => menu.open(e, [
                   { label: lang === 'ar' ? 'عروض محفوظة' : 'Saved views' },
@@ -992,7 +992,6 @@ export default function SpaceApp() {
         </Modal>
 
         <AutomationsModal open={autoOpen} onClose={() => setAutoOpen(false)} doc={doc} update={update} list={list} lang={lang} t={t} />
-        {fieldsOpen && list && <FieldsEditor open={fieldsOpen} onClose={() => setFieldsOpen(false)} list={list} update={update} lang={lang} t={t} />}
         <Modal open={integOpen} onClose={() => setIntegOpen(false)} title={lang === 'ar' ? 'التكاملات والمزامنة' : 'Integrations and sync'}>
           <div className="col" style={{ gap: 12, paddingBottom: 14 }}>
             <div className="small muted">{lang === 'ar'
@@ -1006,6 +1005,9 @@ export default function SpaceApp() {
             <div className="small">{lang === 'ar' ? 'تكاملات جاهزة قريبًا: Google Calendar، Slack، GitHub.' : 'Coming next: Google Calendar, Slack, GitHub.'}</div>
           </div>
         </Modal>
+        {fieldsOpen && list && (
+          <FieldsDrawer open={fieldsOpen} onClose={() => setFieldsOpen(false)} list={list} update={update} lang={lang} t={t} />
+        )}
         <QuickCreate open={quickOpen} onClose={() => setQuickOpen(false)} doc={doc} lang={lang} t={t}
           list={list} defaultStatusId={list ? (list.statuses[0] || {}).id : ''}
           onOpenDoc={() => setSel({ type: 'docs', listId: null })}

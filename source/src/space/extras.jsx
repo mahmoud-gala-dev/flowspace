@@ -600,3 +600,95 @@ export function TemplatePicker({ open, onClose, doc, lang, onPick }) {
     </Modal>
   );
 }
+
+/* ------------------------------------------------------------------ fields drawer */
+export function FieldsDrawer({ open, onClose, list, update, lang, t }) {
+  const L = (ar, en) => (lang === 'ar' ? ar : en);
+  const [q, setQ] = useState('');
+  const [tab, setTab] = useState('existing');
+  const [name, setName] = useState('');
+  const [type, setType] = useState('text');
+  const fields = (list && list.customFields) || [];
+  const setFields = (next) => update(d => {
+    const found = (d.spaces || []).flatMap(sp => [...(sp.lists || []), ...(sp.folders || []).flatMap(f => f.lists || [])]).find(l => l.id === list.id);
+    if (found) found.customFields = next;
+  });
+  if (!open || !list) return null;
+
+  const base = [
+    { id: 'name', label: L('اسم المهمة', 'Task Name'), type: 'text', locked: true },
+    { id: 'status', label: L('الحالة', 'Status'), type: 'status' },
+    { id: 'assignee', label: L('المسؤول', 'Assignee'), type: 'user' },
+    { id: 'due', label: L('تاريخ الاستحقاق', 'Due date'), type: 'date' },
+    { id: 'priority', label: L('الأولوية', 'Priority'), type: 'priority' },
+    { id: 'tags', label: L('التاجات', 'Tags'), type: 'tag' },
+  ];
+  const hidden = (list.hiddenFields || []);
+  const rows = [...base.map(f => ({ ...f, custom: false })), ...fields.map(f => ({ id: f.id, label: f.name[lang] || f.name.ar, type: f.type, custom: true }))]
+    .filter(f => !q || f.label.toLowerCase().includes(q.toLowerCase()));
+  const shownCount = [...base, ...fields].length - hidden.length;
+  const toggle = (f) => {
+    if (f.locked) return;
+    update(d => {
+      const found = (d.spaces || []).flatMap(sp => [...(sp.lists || []), ...(sp.folders || []).flatMap(x => x.lists || [])]).find(l => l.id === list.id);
+      if (!found) return;
+      found.hiddenFields = found.hiddenFields || [];
+      found.hiddenFields = found.hiddenFields.includes(f.id) ? found.hiddenFields.filter(x => x !== f.id) : [...found.hiddenFields, f.id];
+    });
+  };
+  return (
+    <aside className="fields-drawer">
+      <div className="fd-head">
+        <b>{L('حقول', 'Fields')}</b>
+        <div className="grow" />
+        <button className="icon-btn" title={t('themes_title')}><Icon name="settings" size={15} /></button>
+        <button className="icon-btn" title={t('close')} onClick={onClose}><Icon name="x" size={15} /></button>
+      </div>
+      <div className="fd-search">
+        <Icon name="search" size={14} />
+        <input className="fd-search-input" value={q} onChange={e => setQ(e.target.value)} placeholder={L('ابحث في حقول المهمة', 'Search Task Fields')} />
+      </div>
+      <div className="fd-tabs">
+        <button className={cls('fd-tab', tab === 'new' && 'is-active')} onClick={() => setTab('new')}>{L('إنشاء جديد', 'Create new')}</button>
+        <button className={cls('fd-tab', tab === 'existing' && 'is-active')} onClick={() => setTab('existing')}>{L('إضافة موجود', 'Add existing')}</button>
+      </div>
+      {tab === 'new' ? (
+        <div className="fd-body">
+          <input className="input input-sm" placeholder={L('اسم الحقل', 'Field name')} value={name} onChange={e => setName(e.target.value)} />
+          <select className="select input-sm" value={type} onChange={e => setType(e.target.value)}>
+            <option value="text">{L('نص', 'Text')}</option>
+            <option value="number">{L('رقم', 'Number')}</option>
+            <option value="dropdown">{L('قائمة', 'Dropdown')}</option>
+            <option value="date">{L('تاريخ', 'Date')}</option>
+            <option value="checkbox">{L('صح/خطأ', 'Checkbox')}</option>
+          </select>
+          <button className="btn btn-primary btn-sm" onClick={() => {
+            if (!name.trim()) return;
+            setFields([...fields, { id: uid('cf'), name: { ar: name.trim(), en: name.trim() }, type, options: type === 'dropdown' ? ['A', 'B', 'C'] : undefined }]);
+            setName(''); setTab('existing');
+          }}><Icon name="plus" size={14} />{L('إنشاء حقل', 'Create field')}</button>
+        </div>
+      ) : (
+        <>
+          <div className="fd-group">{L('ظاهر', 'Shown')} <span className="count">{shownCount}</span></div>
+          <div className="fd-list">
+            {rows.map(f => {
+              const on = !hidden.includes(f.id);
+              return (
+                <div key={f.id} className="fd-row">
+                  <span className="fd-aa">{f.custom ? 'Aa' : '≡'}</span>
+                  <span className="fd-name truncate">{f.label}</span>
+                  <span className="fd-type">{f.type}</span>
+                  <button className={cls('fd-toggle', on && 'is-on')} disabled={f.locked} onClick={() => toggle(f)} title={f.locked ? L('مقفول', 'Locked') : ''}>
+                    <span />
+                  </button>
+                </div>
+              );
+            })}
+            {!rows.length && <div className="small muted" style={{ padding: 10 }}>{L('مفيش نتايج.', 'No matches.')}</div>}
+          </div>
+        </>
+      )}
+    </aside>
+  );
+}
