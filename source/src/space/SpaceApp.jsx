@@ -58,6 +58,7 @@ export default function SpaceApp() {
   const [statusDialog, setStatusDialog] = useState(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [themesOpen, setThemesOpen] = useState(false);
+  const [integOpen, setIntegOpen] = useState(false);
   const [spaceDialog, setSpaceDialog] = useState(null);   // space id whose colour & icon is open
   const [themeColor, setThemeColor] = useState(() => localStorage.getItem('cu-theme-color') || DEFAULT_THEME);
   const [appearance, setAppearance] = useState(() => localStorage.getItem('cu-appearance') || 'light');
@@ -453,6 +454,9 @@ export default function SpaceApp() {
               </button>
             ))}
           </nav>
+          <button className="appbar-sync" title={lang === 'ar' ? 'التكاملات والمزامنة' : 'Integrations and sync'} onClick={() => setIntegOpen(true)}>
+            <Icon name="repeat" size={14} />{lang === 'ar' ? 'مزامنة' : 'Sync'}
+          </button>
           <button className="appbar-search" onClick={() => setPaletteOpen(true)}>
             <Icon name="search" size={15} />
             <span className="appbar-search-text">{t('search_all')}</span>
@@ -647,6 +651,8 @@ export default function SpaceApp() {
                   </button>
                 ))}
                 <div className="topbar-spacer" />
+                <button className="icon-btn" title={lang === 'ar' ? 'مشاركة' : 'Share'} onClick={() => toasts.push(lang === 'ar' ? 'اللينك: mahmoud-gala-dev.github.io/flowspace' : 'Link: mahmoud-gala-dev.github.io/flowspace')}><Icon name="link" /></button>
+                <button className="icon-btn" title={lang === 'ar' ? 'قوالب القوايم' : 'List templates'} onClick={() => setTplDialog({ spaceId: entry.space.id, folderId: null })}><Icon name="copy" /></button>
                 <button className="icon-btn" title={lang === 'ar' ? 'الأتمتة' : 'Automations'} onClick={() => setAutoOpen(true)}><Icon name="sparkle" /></button>
                 <button className="icon-btn" title={t('statuses')} onClick={() => setStatusDialog(list.id)}><Icon name="settings" /></button>
               </div>
@@ -958,6 +964,19 @@ export default function SpaceApp() {
 
         <AutomationsModal open={autoOpen} onClose={() => setAutoOpen(false)} doc={doc} update={update} list={list} lang={lang} t={t} />
         {fieldsOpen && list && <FieldsEditor open={fieldsOpen} onClose={() => setFieldsOpen(false)} list={list} update={update} lang={lang} t={t} />}
+        <Modal open={integOpen} onClose={() => setIntegOpen(false)} title={lang === 'ar' ? 'التكاملات والمزامنة' : 'Integrations and sync'}>
+          <div className="col" style={{ gap: 12, paddingBottom: 14 }}>
+            <div className="small muted">{lang === 'ar'
+              ? 'شغلك محفوظ على الجهاز ده (localStorage) — مفيش سيرفر بياخد بياناتك. تقدر تطلع نسخة احتياطية في أي وقت، أو تستوردها على جهاز تاني.'
+              : 'Your work lives on this device (localStorage). There is no server holding your data. You can export a backup any time, or import it on another device.'}</div>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn" onClick={() => { downloadJSON(doc, 'flowspace-backup.json'); toasts.push(t('export_done')); }}><Icon name="download" size={15} />{t('export_json')}</button>
+              <button className="btn" onClick={() => fileRef.current?.click()}><Icon name="upload" size={15} />{t('import_json')}</button>
+            </div>
+            <div className="divider" />
+            <div className="small">{lang === 'ar' ? 'تكاملات جاهزة قريبًا: Google Calendar، Slack، GitHub.' : 'Coming next: Google Calendar, Slack, GitHub.'}</div>
+          </div>
+        </Modal>
         <TemplatePicker open={!!tplDialog} doc={doc} lang={lang} onClose={() => setTplDialog(null)}
           onPick={(tp) => tplDialog && addListFromTemplate(tplDialog.spaceId, tplDialog.folderId, tp)} />
         <NotifPanel open={notifOpen} onClose={() => setNotifOpen(false)} doc={doc} update={update} lang={lang} t={t}
