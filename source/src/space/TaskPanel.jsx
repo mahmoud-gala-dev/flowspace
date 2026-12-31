@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { labelStyle, cbModeOn, setCbMode, LABEL_SWATCHES } from './labels';
 import { Icon, cls, Checkbox, Progress } from '../shared/ui';
 import { PRIORITIES, statusOf, isClosed, totalTracked, fmtClock, nextOccurrenceISO } from './seed';
 import { uid } from '../shared/store';
@@ -88,6 +89,12 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
   const [attUrl, setAttUrl] = useState('');
   const fileInput = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  const [labelSearch, setLabelSearch] = useState('');
+  const [newLabel, setNewLabel] = useState('');
+  const [cbMode, setCb] = useState(() => cbModeOn());
+  const [editingLabel, setEditingLabel] = useState(null);
+  const [editText, setEditText] = useState('');
   const [depPick, setDepPick] = useState('');
   const [manualMin, setManualMin] = useState('');
   const [, setTick] = useState(0);
@@ -134,6 +141,20 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
   const pct = (task.subtasks || []).length ? Math.round((doneSubs / task.subtasks.length) * 100) : 0;
   const doneChecks = (task.checklist || []).filter(x => x.done).length;
 
+  const allLabels = Array.from(new Set([
+    ...(task.tags || []),
+    ...allLists.flatMap(e => (e.list.tasks || []).flatMap(x => x.tags || [])),
+  ])).filter(Boolean);
+  const toggleLabel = (name) => {
+    const has = (task.tags || []).includes(name);
+    onPatch({ tags: has ? task.tags.filter(x => x !== name) : [...(task.tags || []), name] });
+  };
+  const renameLabel = (from, to) => {
+    const v = (to || '').trim();
+    if (!v || v === from) { setEditingLabel(null); return; }
+    onPatch({ tags: (task.tags || []).map(x => (x === from ? v : x)) });
+    setEditingLabel(null);
+  };
   const addTag = () => { const v = tagText.trim(); if (!v) return; if (!(task.tags || []).includes(v)) onPatch({ tags: [...(task.tags || []), v] }); setTagText(''); };
   const addSub = () => { const v = subText.trim(); if (!v) return; onPatch({ subtasks: [...(task.subtasks || []), { id: uid('s'), title: v, done: false }] }); setSubText(''); };
   const addComment = () => { const v = commentText.trim(); if (!v) return; onPatch({ comments: [{ id: uid('cm'), text: v, at: new Date().toISOString() }, ...(task.comments || [])] }); setCommentText(''); };
@@ -244,14 +265,68 @@ export default function TaskPanel({ task, list, space, folder, allLists, t, lang
                 </select>
               </Field>
               <Field icon="tag" label={t('tags')} wide hint={L('كلمات مفتاحية للفلترة والبحث.', 'Keywords you can filter and search by.')}>
-                <div className="pf-tags">
-                  {(task.tags || []).map(tag => (
-                    <span key={tag} className="tag">{tag}
-                      <button className="tag-x" onClick={() => onPatch({ tags: task.tags.filter(x => x !== tag) })} title={L('شيل التاج', 'Remove tag')}><Icon name="x" size={10} /></button>
-                    </span>
-                  ))}
-                  <input className="input pf-tag-input" value={tagText} placeholder={t('tag_ph')}
-                    onChange={e => setTagText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} />
+                <div className="pf-labels-wrap">
+                  <div className="pf-tags">
+                    {(task.tags || []).map(tag => (
+                      <span key={tag} className="tag tag-colored" style={labelStyle(tag, cbMode)}>{tag}
+                        <button className="tag-x" onClick={() => onPatch({ tags: task.tags.filter(x => x !== tag) })} title={L('شيل الملصق', 'Remove label')}><Icon name="x" size={10} /></button>
+                      </span>
+                    ))}
+                    <input className="input pf-tag-input" value={tagText} placeholder={t('tag_ph')}
+                      onChange={e => setTagText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} />
+                    <button className={cls('pf-labels-btn', labelsOpen && 'is-on')} onClick={() => setLabelsOpen(v => !v)} title={L('الملصقات', 'Labels')}>
+                      <Icon name="tag" size={14} />
+                    </button>
+                  </div>
+
+                  {labelsOpen && (
+                    <div className="pf-labels-pop">
+                      <div className="pf-labels-head">
+                        <Icon name="search" size={13} />
+                        <input className="pf-labels-search" autoFocus value={labelSearch} onChange={e => setLabelSearch(e.target.value)}
+                          placeholder={L('ابحث أو أنشئ ملصق…', 'Search or create a label…')} />
+                      </div>
+                      <div className="pf-labels-list">
+                        {allLabels.filter(x => x.toLowerCase().includes(labelSearch.toLowerCase())).map(name => {
+                          const on = (task.tags || []).includes(name);
+                          return (
+                            <div key={name} className="pf-label-row">
+                              <button className="pf-label-chip" style={labelStyle(name, cbMode)} onClick={() => toggleLabel(name)}>
+                                <span className="pf-label-name">{editingLabel === name ? (
+                                  <input className="pf-label-edit" value={editText} autoFocus onChange={e => setEditText(e.target.value)}
+                                    onBlur={() => renameLabel(name, editText)}
+                                    onKeyDown={e => { if (e.key === 'Enter') renameLabel(name, editText); if (e.key === 'Escape') setEditingLabel(null); }} />
+                                ) : name}</span>
+                              </button>
+                              <button className="pf-label-pen" title={L('تعديل الاسم', 'Edit name')}
+                                onClick={() => { setEditingLabel(name); setEditText(name); }}><Icon name="edit" size={12} /></button>
+                              <span className={cls('pf-label-check', on && 'is-on')}>{on ? <Icon name="check" size={12} /> : null}</span>
+                            </div>
+                          );
+                        })}
+                        {labelSearch.trim() && !allLabels.some(x => x.toLowerCase() === labelSearch.trim().toLowerCase()) && (
+                          <button className="pf-label-create" onClick={() => { toggleLabel(labelSearch.trim()); setLabelSearch(''); }}>
+                            <Icon name="plus" size={12} />{L(`إنشاء «${labelSearch.trim()}»`, `Create "${labelSearch.trim()}"`)}
+                          </button>
+                        )}
+                      </div>
+                      <div className="pf-labels-new">
+                        <input className="pf-labels-search" value={newLabel} onChange={e => setNewLabel(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') { const v = newLabel.trim(); if (v) { toggleLabel(v); setNewLabel(''); } } }}
+                          placeholder={L('اسم ملصق جديد', 'New label name')} />
+                        <div className="pf-labels-swatches">
+                          {LABEL_SWATCHES.slice(0, 6).map(c => (
+                            <button key={c} className="pf-swatch" style={{ background: c }} title={L('لون متاح', 'Available color')}
+                              onClick={() => { const v = newLabel.trim() || L('ملصق', 'Label'); toggleLabel(v); setNewLabel(''); }} />
+                          ))}
+                        </div>
+                      </div>
+                      <label className="pf-labels-cb">
+                        <input type="checkbox" checked={cbMode} onChange={e => { setCb(e.target.checked); setCbMode(e.target.checked); }} />
+                        {L('وضع صديق عمى الألوان', 'Color-blind friendly mode')}
+                      </label>
+                    </div>
+                  )}
                 </div>
               </Field>
             </div>

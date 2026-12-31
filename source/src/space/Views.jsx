@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import { labelStyle, cbModeOn } from './labels';
 import { Icon, cls, EmptyState, Checkbox } from '../shared/ui';
 import { PRIORITIES, statusOf, isClosed, taskDueState, totalTracked, fmtClock } from './seed';
 import { fmtDate, todayISO } from '../shared/store';
@@ -130,7 +131,7 @@ export function BoardView({ entry, t, lang, dnd, onOpen, onPatch, onAdd, hideDon
                       {(task.subtasks || []).length > 0 && <span className="ico"><Icon name="subtask" />{(task.subtasks || []).filter(s => s.done).length}/{(task.subtasks || []).length}</span>}
                       {task.recurrence && <span className="ico"><Icon name="repeat" /></span>}
                       {totalTracked(task) > 0 && <span className="ico"><Icon name="clock" />{fmtClock(totalTracked(task))}</span>}
-                      {(task.tags || []).slice(0, 1).map(tag => <span key={tag} className="tag">{tag}</span>)}
+                      {(task.tags || []).slice(0, 1).map(tag => <span key={tag} className="tag tag-colored" style={labelStyle(tag, cbModeOn())}>{tag}</span>)}
                     </div>
                   </article>
                 </React.Fragment>
@@ -436,7 +437,7 @@ function TaskRow({ task, list, t, lang, menu, hideStatus, onOpen, onPatch, onBeg
         {task.priority ? <span className="ico" style={{ color: prioColor(task.priority) }}><Icon name="flag" size={13} />{t(task.priority)}</span> : <span className="muted">—</span>}
       </div>
       <div className="task-cell hide-sm">
-        {(task.tags || []).slice(0, 2).map(tag => <span key={tag} className="tag">{tag}</span>)}
+        {(task.tags || []).slice(0, 2).map(tag => <span key={tag} className="tag tag-colored" style={labelStyle(tag, cbModeOn())}>{tag}</span>)}
         {!(task.tags || []).length && <span className="muted">—</span>}
       </div>
       <button className="icon-btn" style={{ width: 26, height: 26 }} onClick={(e) => { e.stopPropagation(); onOpen(task); }}><Icon name="chevron" size={15} /></button>
