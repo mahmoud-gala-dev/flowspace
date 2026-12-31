@@ -9,7 +9,7 @@ import { useDnd } from '../shared/dnd';
 import { seedSpace, findList, allLists, newTask, newList, statusOf, isClosed, taskDueState, SPACE_COLORS, STATUS_COLORS, PRIORITIES, GROUP_ORDER, spawnNextOccurrence } from './seed';
 import { DocsView, GoalsView, FormsView } from './productivity';
 import { ListView, BoardView, CalendarView, GanttView } from './Views';
-import { AutomationsModal, TableView, FieldsEditor, NotifPanel, Dashboard } from './extras';
+import { AutomationsModal, TableView, FieldsEditor, NotifPanel, Dashboard, ArchiveView } from './extras';
 import { CU_THEMES, CU_LOCATION_COLORS, SPACE_ICONS, DEFAULT_THEME, applyTheme, resolveAppearance, themeName } from './themes';
 import TaskPanel from './TaskPanel';
 
@@ -228,6 +228,39 @@ export default function SpaceApp() {
 
   const askName = (title, value, onSubmit) => setNameDialog({ title, value, onSubmit });
 
+  /* ---------------- archive + saved views ---------------- */
+  const archiveTask = (task, l) => update(d => {
+    const ref = findList(d, l.id);
+    if (!ref) return;
+    const i = ref.list.tasks.findIndex(x => x.id === task.id);
+    if (i < 0) return;
+    const [moved] = ref.list.tasks.splice(i, 1);
+    d.archive = [{ id: 'ar-' + Math.random().toString(36).slice(2, 8), kind: 'task', at: new Date().toISOString(), task: moved, listId: l.id, listName: l.name }, ...(d.archive || [])];
+  });
+  const archiveList = (space, l) => update(d => {
+    const sp = (d.spaces || []).find(x => x.id === space.id);
+    if (!sp) return;
+    let removed = null, folderId = null;
+    const idx = (sp.lists || []).findIndex(x => x.id === l.id);
+    if (idx >= 0) { removed = sp.lists.splice(idx, 1)[0]; }
+    else {
+      (sp.folders || []).forEach(f => {
+        const j = (f.lists || []).findIndex(x => x.id === l.id);
+        if (j >= 0) { removed = f.lists.splice(j, 1)[0]; folderId = f.id; }
+      });
+    }
+    if (!removed) return;
+    d.archive = [{ id: 'ar-' + Math.random().toString(36).slice(2, 8), kind: 'list', at: new Date().toISOString(), list: removed, spaceId: space.id, spaceName: space.name, folderId }, ...(d.archive || [])];
+  });
+  const savedViews = (doc && doc.savedViews && list) ? (doc.savedViews[list.id] || []) : [];
+  const currentView = { groupBy, sortBy, prioFilter, hideDone };
+  const applyView = (v) => { setGroupBy(v.groupBy); setSortBy(v.sortBy); setPrioFilter(v.prioFilter); setHideDone(!!v.hideDone); };
+  const saveView = (name) => update(d => {
+    d.savedViews = d.savedViews || {};
+    const arr = d.savedViews[list.id] || [];
+    d.savedViews[list.id] = [...arr, { id: 'sv-' + Math.random().toString(36).slice(2, 8), name, ...currentView }];
+  });
+
   /* ---------------- keyboard ---------------- */
   useEffect(() => {
     const onKey = (e) => {
@@ -401,7 +434,7 @@ export default function SpaceApp() {
 
             <div className="rail-group">
               <div className="rail-label"><span>{t('workspace')}</span></div>
-              {[['docs', t('docs'), 'file', (doc.docs || []).length], ['goals', t('goals'), 'target', (doc.goals || []).length], ['forms', t('forms'), 'form', (doc.forms || []).length]].map(([id, label, icon, count]) => (
+              {[['docs', t('docs'), 'file', (doc.docs || []).length], ['goals', t('goals'), 'target', (doc.goals || []).length], ['forms', t('forms'), 'form', (doc.forms || []).length], ['archive', lang === 'ar' ? 'الأرشيف' : 'Archive', 'archive', (doc.archive || []).length]].map(([id, label, icon, count]) => (
                 <button key={id} className={cls('rail-item', sel.type === id && 'is-active')}
                   onClick={() => { setSel({ type: id, listId: null }); setRailOpen(false); }}>
                   <Icon name={icon} />{label}
@@ -527,7 +560,7 @@ export default function SpaceApp() {
                   {entry.folder ? <><span>{entry.folder.name}</span><Icon name="chevron" /></> : null}
                   <b>{list.name}</b>
                 </>
-              ) : <b>{sel.type === 'docs' ? t('docs') : sel.type === 'goals' ? t('goals') : sel.type === 'forms' ? t('forms') : t('home')}</b>}
+              ) : <b>{sel.type === 'docs' ? t('docs') : sel.type === 'goals' ? t('goals') : sel.type === 'forms' ? t('forms') : sel.type === 'archive' ? (lang === 'ar' ? 'الأرشيف' : 'Archive') : t('home')}</b>}
             </div>
             <div className="topbar-spacer" />
             <button className="btn btn-ghost hide-mobile" onClick={undo} disabled={!canUndo} title={t('undo')}><Icon name="undo" size={15} /></button>
@@ -560,6 +593,13 @@ export default function SpaceApp() {
                   if (created) setOpenTaskId(created.id);
                 }}><Icon name="plus" size={15} />{t('new_task')}</button>
                 <span className="toolbar-sep" />
+                <button className={cls('tool-btn', savedViews.length && 'is-on')} onClick={(e) => menu.open(e, [
+                  { label: lang === 'ar' ? 'عروض محفوظة' : 'Saved views' },
+                  ...savedViews.map(v => ({ label: v.name, icon: 'filter', checked: v.groupBy === groupBy && v.sortBy === sortBy && v.prioFilter === prioFilter && !!v.hideDone === !!hideDone, onClick: () => applyView(v) })),
+                  ...(savedViews.length ? ['-'] : []),
+                  { label: lang === 'ar' ? 'حفظ العرض الحالي…' : 'Save current view…', icon: 'plus', onClick: () => askName(lang === 'ar' ? 'اسم العرض' : 'View name', '', (v) => { saveView(v); toasts.push(lang === 'ar' ? 'اتحفظ العرض' : 'View saved'); }) },
+                  ...savedViews.map(v => ({ label: (lang === 'ar' ? 'امسح: ' : 'Delete: ') + v.name, icon: 'trash', danger: true, onClick: () => update(d => { d.savedViews[list.id] = (d.savedViews[list.id] || []).filter(x => x.id !== v.id); }) })),
+                ])}><Icon name="filter" />{lang === 'ar' ? 'العروض' : 'Views'}{savedViews.length ? ' · ' + savedViews.length : ''}</button>
                 <button className="tool-btn" onClick={(e) => menu.open(e, [
                   { label: t('group_by') },
                   ...[['status', t('by_status')], ['priority', t('by_priority')], ['due', t('by_due')], ['tag', t('by_tag')], ['none', t('no_group')]].map(([id, label]) => ({
@@ -596,6 +636,7 @@ export default function SpaceApp() {
               <div className="view-scroll">
                 {view === 'list' && <ListView entry={entry} t={t} lang={lang} groupBy={groupBy} sortBy={sortBy} hideDone={hideDone}
                   prioFilter={prioFilter} dnd={dnd} menu={menu}
+                  onArchive={(task) => archiveTask(task, list)}
                   onOpen={(task) => setOpenTaskId(task.id)}
                   onPatch={(task, patch) => patchTask(task.id, patch)}
                   onDelete={(task) => deleteTask(task)}
@@ -657,6 +698,7 @@ export default function SpaceApp() {
           {sel.type === 'docs' && <div className="view-scroll"><DocsView doc={doc} update={update} lang={lang} t={t} /></div>}
           {sel.type === 'goals' && <div className="view-scroll"><GoalsView doc={doc} update={update} lang={lang} t={t} /></div>}
           {sel.type === 'forms' && <div className="view-scroll"><FormsView doc={doc} update={update} lang={lang} t={t} toast={(m) => toasts.push(m)} /></div>}
+          {sel.type === 'archive' && <div className="view-scroll"><ArchiveView doc={doc} update={update} lang={lang} t={t} /></div>}
         </main>
         </div>
 
@@ -853,6 +895,10 @@ export default function SpaceApp() {
         toasts.push(lang === 'ar' ? 'اتحفظت كقالب' : 'Saved as template');
       } },
       { label: t('rename'), icon: 'edit', onClick: () => askName(t('list_name'), l.name, (v) => update(d => { findList(d, l.id).list.name = v; })) },
+      { label: lang === 'ar' ? 'أرشفة القايمة' : 'Archive list', icon: 'archive', onClick: () => {
+        const sp = (doc.spaces || []).find(x => [...(x.lists || []), ...(x.folders || []).flatMap(f => f.lists || [])].some(y => y.id === l.id));
+        if (sp) archiveList(sp, l);
+      } },
       '-',
       { label: t('delete'), icon: 'trash', danger: true, onClick: () => deleteList(l) },
     ]);

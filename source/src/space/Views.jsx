@@ -5,7 +5,7 @@ import { fmtDate, todayISO } from '../shared/store';
 
 const iso = (d) => { const x = new Date(d); return x.toISOString().slice(0, 10); };
 
-export function ListView({ entry, t, lang, groupBy, sortBy, hideDone, prioFilter, dnd, onOpen, onPatch, onAdd, onDelete, menu }) {
+export function ListView({ entry, t, lang, groupBy, sortBy, hideDone, prioFilter, dnd, onOpen, onPatch, onAdd, onDelete, menu, onArchive }) {
   const [collapsedGroups, setCollapsedGroups] = useState({});
   const { list } = entry;
   const [quickAdd, setQuickAdd] = useState(null);
@@ -56,6 +56,7 @@ export function ListView({ entry, t, lang, groupBy, sortBy, hideDone, prioFilter
                 <TaskRow task={task} list={list} t={t} lang={lang} menu={menu}
                   hideStatus={groupBy === 'status'}
                   onOpen={onOpen}
+                  onArchive={onArchive}
                   onPatch={(patch) => patch.__delete ? onDelete(task) : onPatch(task, patch)}
                   onBeginDrag={(e) => dnd.begin(e, {
                     axis: 'y',
@@ -309,7 +310,7 @@ function prioColor(id) {
   return p ? p.color : 'var(--text-3)';
 }
 
-function TaskRow({ task, list, t, lang, menu, hideStatus, onOpen, onPatch, onBeginDrag }) {
+function TaskRow({ task, list, t, lang, menu, hideStatus, onOpen, onPatch, onBeginDrag, onArchive }) {
   const st = statusOf(list, task.statusId);
   const closed = isClosed(st);
   const overdue = taskDueState(task, list) === 'overdue';
@@ -320,6 +321,7 @@ function TaskRow({ task, list, t, lang, menu, hideStatus, onOpen, onPatch, onBeg
       onContextMenu={(e) => menu?.open(e, [
         { label: task.title || '—' },
         { label: t('open'), icon: 'check', onClick: () => onOpen(task) },
+        { label: lang === 'ar' ? 'أرشفة' : 'Archive', icon: 'archive', onClick: () => onArchive && onArchive(task) },
         { label: t('delete'), icon: 'trash', danger: true, onClick: () => onPatch({ __delete: true }) },
       ])}>
       <Checkbox checked={closed} onChange={() => onPatch({ statusId: closed ? list.statuses[0].id : list.statuses[list.statuses.length - 1].id })} />

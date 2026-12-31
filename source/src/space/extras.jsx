@@ -342,3 +342,50 @@ export function Dashboard({ doc, lang, t, onOpenList }) {
     </div>
   );
 }
+/* ------------------------------------------------------------------ archive */
+export function ArchiveView({ doc, update, lang, t }) {
+  const L = (ar, en) => (lang === 'ar' ? ar : en);
+  const rows = doc.archive || [];
+  const restore = (row) => update(d => {
+    if (row.kind === 'task') {
+      const found = (d.spaces || []).flatMap(sp => [...(sp.lists || []), ...(sp.folders || []).flatMap(f => f.lists || [])]).find(l => l.id === row.listId);
+      if (found) found.tasks = [...(found.tasks || []), row.task];
+    } else {
+      const sp = (d.spaces || []).find(x => x.id === row.spaceId);
+      if (sp) {
+        if (row.folderId) {
+          const f = (sp.folders || []).find(x => x.id === row.folderId);
+          if (f) f.lists = [...(f.lists || []), row.list];
+          else sp.lists = [...(sp.lists || []), row.list];
+        } else {
+          sp.lists = [...(sp.lists || []), row.list];
+        }
+      }
+    }
+    d.archive = (d.archive || []).filter(x => x.id !== row.id);
+  });
+  const drop = (row) => update(d => { d.archive = (d.archive || []).filter(x => x.id !== row.id); });
+  return (
+    <div className="archive-wrap">
+      <div className="home-title">{L('الأرشيف', 'Archive')}</div>
+      <div className="home-sub">{L('كل حاجة اتأرشفت — ترجّعها أو تمسحها نهائي.', 'Everything archived — restore it or delete it for good.')}</div>
+      {rows.length === 0 ? (
+        <div className="small muted" style={{ padding: '18px 2px' }}>{L('الأرشيف فاضي.', 'The archive is empty.')}</div>
+      ) : (
+        <div className="group" style={{ marginTop: 14 }}>
+          {rows.map(row => (
+            <div key={row.id} className="task-row archive-row">
+              <Icon name={row.kind === 'task' ? 'check' : 'list'} size={15} />
+              <div className="task-name"><span className="truncate">{row.kind === 'task' ? (row.task && row.task.title) : (row.list && row.list.name)}</span></div>
+              <div className="task-cell hide-sm">{row.kind === 'task' ? L('مهمة', 'Task') : L('قايمة', 'List')}</div>
+              <div className="task-cell hide-sm">{row.kind === 'task' ? row.listName : row.spaceName}</div>
+              <div className="task-cell hide-sm">{row.at ? new Date(row.at).toLocaleDateString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</div>
+              <button className="btn btn-sm" onClick={() => restore(row)}><Icon name="undo" size={13} />{L('استرجاع', 'Restore')}</button>
+              <button className="icon-btn" title={L('حذف نهائي', 'Delete for good')} onClick={() => drop(row)}><Icon name="trash" size={14} /></button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
