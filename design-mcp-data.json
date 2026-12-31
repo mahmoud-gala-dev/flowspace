@@ -1,0 +1,1561 @@
+{
+ "generatedAt": "2026-12-31T13:58:40.328Z",
+ "apps": {
+  "flowboard": {
+   "name": "Flowboard",
+   "url": "https://mahmoud-gala-dev.github.io/flowboard/",
+   "identity": "Trello-like: blue board header, #EBECF0 lists, white cards",
+   "css": "source/src/board/trello.css",
+   "tokens": {
+    "light": {
+     "font-ar": "\"Cairo\", \"Segoe UI\", system-ui, sans-serif",
+     "font-en": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif",
+     "r-xs": "4px",
+     "r-sm": "6px",
+     "r-md": "8px",
+     "r-lg": "12px",
+     "r-xl": "16px",
+     "r-full": "999px",
+     "s-1": "4px",
+     "s-2": "8px",
+     "s-3": "12px",
+     "s-4": "16px",
+     "s-5": "20px",
+     "s-6": "24px",
+     "s-7": "32px",
+     "s-8": "48px",
+     "dur": "140ms",
+     "ease": "cubic-bezier(.2,.8,.2,1)",
+     "blue": "#0C66E4",
+     "blue-hover": "#0055CC",
+     "blue-press": "#09326C",
+     "board-blue": "#0079BF",
+     "bg": "#F7F8F9",
+     "surface": "#FFFFFF",
+     "surface-2": "#F1F2F4",
+     "surface-3": "#EBECF0",
+     "surface-hover": "#091E420F",
+     "border": "#091E4224",
+     "border-strong": "#8590A2",
+     "text": "#172B4D",
+     "text-2": "#44546F",
+     "text-3": "#626F86",
+     "shadow-sm": "0 1px 1px #091E4240, 0 0 1px #091E424F",
+     "shadow-md": "0 4px 8px -2px #091E4240, 0 0 1px #091E424F",
+     "shadow-lg": "0 8px 12px -4px #091E4240, 0 0 1px #091E424F",
+     "overlay": "#091E4275",
+     "ring": "0 0 0 2px #388BFF",
+     "scroll": "#B6C2CF",
+     "ok": "#216E4E",
+     "ok-soft": "#DCFFF1",
+     "warn": "#A54800",
+     "warn-soft": "#FFF7D6",
+     "danger": "#AE2E24",
+     "danger-soft": "#FFEDEB",
+     "info": "#0055CC",
+     "info-soft": "#DEEBFF",
+     "accent": "var(--blue)",
+     "accent-hover": "var(--blue-hover)",
+     "accent-soft": "#E9F2FF",
+     "accent-text": "#0055CC",
+     "on-accent": "#FFFFFF"
+    },
+    "dark": {
+     "bg": "#1D2125",
+     "surface": "#22272B",
+     "surface-2": "#282E33",
+     "surface-3": "#2C333A",
+     "surface-hover": "#A6C5E229",
+     "border": "#A6C5E229",
+     "border-strong": "#738496",
+     "text": "#B6C2CF",
+     "text-2": "#9FADBC",
+     "text-3": "#8C9BAB",
+     "shadow-sm": "0 1px 1px #03040480, 0 0 1px #0304048F",
+     "shadow-md": "0 4px 8px -2px #03040480, 0 0 1px #0304048F",
+     "shadow-lg": "0 8px 12px -4px #03040480, 0 0 1px #0304048F",
+     "overlay": "#030404B3",
+     "accent-soft": "#1C2B41",
+     "accent-text": "#85B8FF",
+     "board-blue": "#0C2A42",
+     "ok-soft": "#164B35",
+     "warn-soft": "#3B2C0B",
+     "danger-soft": "#3F1D1B",
+     "info-soft": "#10294A",
+     "scroll": "#596773"
+    }
+   }
+  },
+  "flowspace": {
+   "name": "Flowspace",
+   "url": "https://mahmoud-gala-dev.github.io/flowspace/",
+   "identity": "ClickUp-like: dark rail, purple accent, dense rows",
+   "css": "source/src/space/clickup.css",
+   "tokens": {
+    "light": {
+     "font-ar": "\"Cairo\", \"Segoe UI\", system-ui, sans-serif",
+     "font-en": "\"Inter\", -apple-system, \"Segoe UI\", Roboto, sans-serif",
+     "r-xs": "4px",
+     "r-sm": "6px",
+     "r-md": "8px",
+     "r-lg": "12px",
+     "r-xl": "16px",
+     "r-full": "999px",
+     "s-1": "4px",
+     "s-2": "8px",
+     "s-3": "12px",
+     "s-4": "16px",
+     "s-5": "20px",
+     "s-6": "24px",
+     "s-7": "32px",
+     "dur": "150ms",
+     "ease": "cubic-bezier(.2,.8,.2,1)",
+     "accent": "#7B68EE",
+     "accent-hover": "#6C5CE7",
+     "accent-soft": "#F0EDFE",
+     "accent-text": "#5F48E0",
+     "bg": "#FBFBFC",
+     "surface": "#FFFFFF",
+     "surface-2": "#F7F8FA",
+     "surface-3": "#EEF0F3",
+     "surface-hover": "#F2F3F5",
+     "border": "#E7E9EC",
+     "border-strong": "#C9CDD3",
+     "text": "#1F2329",
+     "text-2": "#5A6270",
+     "text-3": "#858C98",
+     "shadow-sm": "0 1px 2px rgba(31,35,41,.06)",
+     "shadow-md": "0 4px 12px rgba(31,35,41,.10)",
+     "shadow-lg": "0 12px 32px rgba(31,35,41,.16)",
+     "overlay": "rgba(24,27,32,.45)",
+     "ring": "0 0 0 2px #7B68EE66",
+     "scroll": "#C9CDD3",
+     "rail": "#1B1F23",
+     "rail-2": "#24292F",
+     "rail-text": "#C9D0D8",
+     "rail-muted": "#8A939E",
+     "rail-active": "#333B44",
+     "ok": "#2E9E5B",
+     "ok-soft": "#E6F6EC",
+     "warn": "#C77A0A",
+     "warn-soft": "#FFF4E0",
+     "danger": "#D6362F",
+     "danger-soft": "#FDECEA",
+     "info": "#1F7AD4",
+     "info-soft": "#E8F2FC",
+     "on-accent": "#FFFFFF"
+    },
+    "dark": {
+     "bg": "#17191D",
+     "surface": "#1E2126",
+     "surface-2": "#23272D",
+     "surface-3": "#2A2F36",
+     "surface-hover": "#262B32",
+     "border": "#2E343C",
+     "border-strong": "#454C56",
+     "text": "#E7EAEE",
+     "text-2": "#B4BCC6",
+     "text-3": "#8A939E",
+     "accent-soft": "#2A2547",
+     "accent-text": "#B4A8FF",
+     "rail": "#121518",
+     "rail-2": "#1B1F23",
+     "rail-active": "#2B323A",
+     "overlay": "rgba(6,8,10,.6)",
+     "shadow-sm": "0 1px 2px rgba(0,0,0,.4)",
+     "shadow-md": "0 4px 12px rgba(0,0,0,.45)",
+     "shadow-lg": "0 12px 32px rgba(0,0,0,.55)",
+     "ok-soft": "#16301F",
+     "warn-soft": "#33270F",
+     "danger-soft": "#3A1D1A",
+     "info-soft": "#16273A",
+     "scroll": "#3A4149"
+    }
+   }
+  }
+ },
+ "components": [
+  {
+   "name": "Icon",
+   "app": "shared",
+   "file": "src/shared/ui.jsx",
+   "props": [
+    "size",
+    "className",
+    "style }"
+   ],
+   "cssClass": "",
+   "notes": "dialog/sheet surface"
+  },
+  {
+   "name": "I18nProvider",
+   "app": "shared",
+   "file": "src/shared/ui.jsx",
+   "props": [
+    "setLang",
+    "t",
+    "children }"
+   ],
+   "cssClass": "overlay",
+   "notes": "dialog/sheet surface"
+  },
+  {
+   "name": "Modal",
+   "app": "shared",
+   "file": "src/shared/ui.jsx",
+   "props": [
+    "onClose",
+    "title",
+    "sub",
+    "children",
+    "footer",
+    "size",
+    "closeOnOverlay"
+   ],
+   "cssClass": "overlay",
+   "notes": "dialog/sheet surface"
+  },
+  {
+   "name": "CommandPalette",
+   "app": "shared",
+   "file": "src/shared/ui.jsx",
+   "props": [
+    "onClose",
+    "items",
+    "placeholder",
+    "emptyText }"
+   ],
+   "cssClass": "palette",
+   "notes": ""
+  },
+  {
+   "name": "Checkbox",
+   "app": "shared",
+   "file": "src/shared/ui.jsx",
+   "props": [
+    "onChange",
+    "label",
+    "className }"
+   ],
+   "cssClass": "checkbox",
+   "notes": ""
+  },
+  {
+   "name": "EmptyState",
+   "app": "shared",
+   "file": "src/shared/ui.jsx",
+   "props": [
+    "title",
+    "sub",
+    "action }"
+   ],
+   "cssClass": "empty",
+   "notes": ""
+  },
+  {
+   "name": "ThemeToggle",
+   "app": "shared",
+   "file": "src/shared/ui.jsx",
+   "props": [
+    "setTheme",
+    "lang"
+   ],
+   "cssClass": "btn btn-sm theme-toggle",
+   "notes": ""
+  },
+  {
+   "name": "LangToggle",
+   "app": "shared",
+   "file": "src/shared/ui.jsx",
+   "props": [
+    "setLang }"
+   ],
+   "cssClass": "lang-switch",
+   "notes": ""
+  },
+  {
+   "name": "Progress",
+   "app": "shared",
+   "file": "src/shared/ui.jsx",
+   "props": [],
+   "cssClass": "progress",
+   "notes": ""
+  },
+  {
+   "name": "ListView",
+   "app": "flowspace",
+   "file": "src/space/Views.jsx",
+   "props": [
+    "t",
+    "lang",
+    "groupBy",
+    "sortBy",
+    "hideDone",
+    "prioFilter",
+    "dnd",
+    "onOpen",
+    "onPatch",
+    "onAdd",
+    "onDelete",
+    "menu }"
+   ],
+   "cssClass": "lv-wrap",
+   "notes": ""
+  },
+  {
+   "name": "BoardView",
+   "app": "flowspace",
+   "file": "src/space/Views.jsx",
+   "props": [
+    "t",
+    "lang",
+    "dnd",
+    "onOpen",
+    "onPatch",
+    "onAdd",
+    "hideDone",
+    "prioFilter",
+    "sortBy }"
+   ],
+   "cssClass": "board-cols",
+   "notes": ""
+  },
+  {
+   "name": "CalendarView",
+   "app": "flowspace",
+   "file": "src/space/Views.jsx",
+   "props": [
+    "t",
+    "lang",
+    "onOpen",
+    "onPatch }"
+   ],
+   "cssClass": "cal-wrap",
+   "notes": ""
+  },
+  {
+   "name": "GanttView",
+   "app": "flowspace",
+   "file": "src/space/Views.jsx",
+   "props": [
+    "t",
+    "lang",
+    "onOpen }"
+   ],
+   "cssClass": "lv-wrap",
+   "notes": ""
+  },
+  {
+   "name": "AutomationsModal",
+   "app": "flowspace",
+   "file": "src/space/extras.jsx",
+   "props": [
+    "onClose",
+    "doc",
+    "update",
+    "list",
+    "lang",
+    "t }"
+   ],
+   "cssClass": "btn",
+   "notes": "dialog/sheet surface"
+  },
+  {
+   "name": "TableView",
+   "app": "flowspace",
+   "file": "src/space/extras.jsx",
+   "props": [
+    "t",
+    "lang",
+    "onOpen",
+    "onPatch",
+    "sortBy }"
+   ],
+   "cssClass": "table-wrap",
+   "notes": ""
+  },
+  {
+   "name": "FieldsEditor",
+   "app": "flowspace",
+   "file": "src/space/extras.jsx",
+   "props": [
+    "onClose",
+    "list",
+    "update",
+    "lang",
+    "t }"
+   ],
+   "cssClass": "btn",
+   "notes": "dialog/sheet surface"
+  },
+  {
+   "name": "NotifPanel",
+   "app": "flowspace",
+   "file": "src/space/extras.jsx",
+   "props": [
+    "onClose",
+    "doc",
+    "update",
+    "lang",
+    "t }"
+   ],
+   "cssClass": "btn",
+   "notes": "dialog/sheet surface"
+  },
+  {
+   "name": "Dashboard",
+   "app": "flowspace",
+   "file": "src/space/extras.jsx",
+   "props": [
+    "lang",
+    "t",
+    "onOpenList }"
+   ],
+   "cssClass": "dash-wrap",
+   "notes": ""
+  }
+ ],
+ "i18n": {
+  "languages": [
+   "ar",
+   "en"
+  ],
+  "direction": {
+   "ar": "rtl",
+   "en": "ltr"
+  },
+  "keys": {
+   "app_board": {
+    "ar": "Flowboard",
+    "en": "Flowboard"
+   },
+   "app_space": {
+    "ar": "Flowspace",
+    "en": "Flowspace"
+   },
+   "tagline_board": {
+    "ar": "بوردات وقوايم وكروت",
+    "en": "Boards, lists and cards"
+   },
+   "tagline_space": {
+    "ar": "مساحات ومهام وviews",
+    "en": "Spaces, tasks and views"
+   },
+   "boards": {
+    "ar": "البوردات",
+    "en": "Boards"
+   },
+   "boards_sub": {
+    "ar": "اختار بورد أو ابدأ واحد جديد",
+    "en": "Pick a board or start a new one"
+   },
+   "new_board": {
+    "ar": "بورد جديد",
+    "en": "New board"
+   },
+   "board_name": {
+    "ar": "اسم البورد",
+    "en": "Board name"
+   },
+   "board_desc": {
+    "ar": "وصف مختصر",
+    "en": "Short description"
+   },
+   "board_color": {
+    "ar": "لون البورد",
+    "en": "Board colour"
+   },
+   "starred": {
+    "ar": "مميزة",
+    "en": "Starred"
+   },
+   "star": {
+    "ar": "تمييز",
+    "en": "Star"
+   },
+   "unstar": {
+    "ar": "إلغاء التمييز",
+    "en": "Unstar"
+   },
+   "open": {
+    "ar": "فتح",
+    "en": "Open"
+   },
+   "rename": {
+    "ar": "تغيير الاسم",
+    "en": "Rename"
+   },
+   "duplicate": {
+    "ar": "نسخة",
+    "en": "Duplicate"
+   },
+   "archive": {
+    "ar": "أرشفة",
+    "en": "Archive"
+   },
+   "restore": {
+    "ar": "استرجاع",
+    "en": "Restore"
+   },
+   "delete": {
+    "ar": "حذف",
+    "en": "Delete"
+   },
+   "delete_forever": {
+    "ar": "حذف نهائي",
+    "en": "Delete for good"
+   },
+   "create": {
+    "ar": "إنشاء",
+    "en": "Create"
+   },
+   "save": {
+    "ar": "حفظ",
+    "en": "Save"
+   },
+   "cancel": {
+    "ar": "إلغاء",
+    "en": "Cancel"
+   },
+   "close": {
+    "ar": "إغلاق",
+    "en": "Close"
+   },
+   "add": {
+    "ar": "إضافة",
+    "en": "Add"
+   },
+   "edit": {
+    "ar": "تعديل",
+    "en": "Edit"
+   },
+   "copy": {
+    "ar": "نسخ",
+    "en": "Copy"
+   },
+   "copied": {
+    "ar": "اتنسخ",
+    "en": "Copied"
+   },
+   "search": {
+    "ar": "بحث",
+    "en": "Search"
+   },
+   "search_ph": {
+    "ar": "دوّر على كارت أو مهمة…",
+    "en": "Search cards or tasks…"
+   },
+   "no_results": {
+    "ar": "مفيش نتائج",
+    "en": "Nothing found"
+   },
+   "empty_boards": {
+    "ar": "لسه مفيش بوردات",
+    "en": "No boards yet"
+   },
+   "empty_boards_sub": {
+    "ar": "ابدأ بورد جديد وسمّيه بأي حاجة بتشتغل عليها.",
+    "en": "Create a board for anything you are working on."
+   },
+   "empty_lists": {
+    "ar": "ابدأ أول قايمة",
+    "en": "Add your first list"
+   },
+   "empty_lists_sub": {
+    "ar": "القوايم هي الأعمدة: للتنفيذ، شغال، خلص…",
+    "en": "Lists are the columns: To do, Doing, Done…"
+   },
+   "empty_cards": {
+    "ar": "اسحب كارت هنا أو دوس +",
+    "en": "Drop a card here or press +"
+   },
+   "empty_cards_hint": {
+    "ar": "دبل كليك على أي مكان فاضي في القايمة يضيف كارت",
+    "en": "Double-click anywhere in the list to add a card"
+   },
+   "add_list": {
+    "ar": "قايمة جديدة",
+    "en": "Add list"
+   },
+   "list_name": {
+    "ar": "اسم القايمة",
+    "en": "List name"
+   },
+   "list_color": {
+    "ar": "لون",
+    "en": "Colour"
+   },
+   "collapse": {
+    "ar": "انهيار",
+    "en": "Collapse"
+   },
+   "expand": {
+    "ar": "فتح",
+    "en": "Expand"
+   },
+   "add_card": {
+    "ar": "كارت جديد",
+    "en": "Add card"
+   },
+   "card_title": {
+    "ar": "عنوان الكارت",
+    "en": "Card title"
+   },
+   "card_title_ph": {
+    "ar": "اكتب عنوان الكارت…",
+    "en": "What needs doing?"
+   },
+   "card_desc": {
+    "ar": "الوصف",
+    "en": "Description"
+   },
+   "card_desc_ph": {
+    "ar": "تفاصيل، روابط، أي حاجة…",
+    "en": "Details, links, anything…"
+   },
+   "labels": {
+    "ar": "ملصقات",
+    "en": "Labels"
+   },
+   "label": {
+    "ar": "ملصق",
+    "en": "Label"
+   },
+   "checklist": {
+    "ar": "تشيك ليست",
+    "en": "Checklist"
+   },
+   "checklist_add": {
+    "ar": "إضافة عنصر",
+    "en": "Add item"
+   },
+   "checklist_ph": {
+    "ar": "عنصر جديد…",
+    "en": "New item…"
+   },
+   "due": {
+    "ar": "تاريخ الاستحقاق",
+    "en": "Due date"
+   },
+   "due_short": {
+    "ar": "الاستحقاق",
+    "en": "Due"
+   },
+   "clear": {
+    "ar": "مسح",
+    "en": "Clear"
+   },
+   "cover": {
+    "ar": "غلاف",
+    "en": "Cover"
+   },
+   "none": {
+    "ar": "بدون",
+    "en": "None"
+   },
+   "mark_done": {
+    "ar": "تم",
+    "en": "Mark done"
+   },
+   "mark_undone": {
+    "ar": "إلغاء الإتمام",
+    "en": "Mark not done"
+   },
+   "move_to": {
+    "ar": "نقل إلى",
+    "en": "Move to"
+   },
+   "card_archived": {
+    "ar": "الكارت اتأرشف",
+    "en": "Card archived"
+   },
+   "card_deleted": {
+    "ar": "الكارت اتحذف",
+    "en": "Card deleted"
+   },
+   "list_archived": {
+    "ar": "القايمة اتأرشفت",
+    "en": "List archived"
+   },
+   "archived_items": {
+    "ar": "الأرشيف",
+    "en": "Archive"
+   },
+   "archived_empty": {
+    "ar": "الأرشيف فاضي",
+    "en": "Archive is empty"
+   },
+   "undo": {
+    "ar": "تراجع",
+    "en": "Undo"
+   },
+   "redo": {
+    "ar": "إعادة",
+    "en": "Redo"
+   },
+   "undo_done": {
+    "ar": "رجعت خطوة لورا",
+    "en": "Undone"
+   },
+   "shortcuts": {
+    "ar": "اختصارات",
+    "en": "Shortcuts"
+   },
+   "shortcuts_title": {
+    "ar": "اختصارات الكيبورد",
+    "en": "Keyboard shortcuts"
+   },
+   "sc_search": {
+    "ar": "بحث سريع",
+    "en": "Quick search"
+   },
+   "sc_new_card": {
+    "ar": "كارت جديد في القايمة الأخيرة",
+    "en": "New card in the last list"
+   },
+   "sc_new_list": {
+    "ar": "قايمة جديدة",
+    "en": "New list"
+   },
+   "sc_undo": {
+    "ar": "تراجع",
+    "en": "Undo"
+   },
+   "sc_redo": {
+    "ar": "إعادة",
+    "en": "Redo"
+   },
+   "sc_theme": {
+    "ar": "تبديل الوضع الليلي",
+    "en": "Toggle dark mode"
+   },
+   "sc_close": {
+    "ar": "إغلاق أي نافذة",
+    "en": "Close any dialog"
+   },
+   "sc_help": {
+    "ar": "الشاشة دي",
+    "en": "This screen"
+   },
+   "sc_pan": {
+    "ar": "سحب حر للبورد (مسافة + سحب)",
+    "en": "Pan the board (space + drag)"
+   },
+   "data": {
+    "ar": "البيانات",
+    "en": "Data"
+   },
+   "export_json": {
+    "ar": "تصدير JSON",
+    "en": "Export JSON"
+   },
+   "import_json": {
+    "ar": "استيراد JSON",
+    "en": "Import JSON"
+   },
+   "data_note": {
+    "ar": "بياناتك محفوظة في المتصفح على جهازك بس. التصدير بيحميك لو غيّرت الجهاز.",
+    "en": "Your data lives in this browser only. Export keeps it safe across devices."
+   },
+   "import_done": {
+    "ar": "تم الاستيراد",
+    "en": "Imported"
+   },
+   "import_failed": {
+    "ar": "ملف غير صالح",
+    "en": "That file is not valid"
+   },
+   "export_done": {
+    "ar": "تم التصدير",
+    "en": "Exported"
+   },
+   "theme": {
+    "ar": "الوضع",
+    "en": "Theme"
+   },
+   "light": {
+    "ar": "فاتح",
+    "en": "Light"
+   },
+   "dark": {
+    "ar": "غامق",
+    "en": "Dark"
+   },
+   "language": {
+    "ar": "اللغة",
+    "en": "Language"
+   },
+   "settings": {
+    "ar": "الإعدادات",
+    "en": "Settings"
+   },
+   "confirm_delete_board": {
+    "ar": "حذف البورد نهائي؟",
+    "en": "Delete this board for good?"
+   },
+   "confirm_delete_body": {
+    "ar": "ده بيمسح كل القوايم والكروت اللي جواه. مفيش رجوع بعد الحفظ.",
+    "en": "Every list and card inside goes with it. This cannot be undone."
+   },
+   "confirm_delete_card": {
+    "ar": "حذف الكارت؟",
+    "en": "Delete this card?"
+   },
+   "confirm_delete_list": {
+    "ar": "حذف القايمة؟",
+    "en": "Delete this list?"
+   },
+   "yes_delete": {
+    "ar": "أيوه، احذف",
+    "en": "Yes, delete"
+   },
+   "drop_here": {
+    "ar": "سيب هنا",
+    "en": "Drop here"
+   },
+   "menu": {
+    "ar": "القايمة",
+    "en": "Menu"
+   },
+   "right_click_hint": {
+    "ar": "كليك يمين على أي حاجة بيطلع قايمة كاملة",
+    "en": "Right-click anything for its full menu"
+   },
+   "today": {
+    "ar": "النهارده",
+    "en": "Today"
+   },
+   "overdue": {
+    "ar": "متأخر",
+    "en": "Overdue"
+   },
+   "tomorrow": {
+    "ar": "بكرة",
+    "en": "Tomorrow"
+   },
+   "done": {
+    "ar": "تم",
+    "en": "Done"
+   },
+   "progress": {
+    "ar": "التقدم",
+    "en": "Progress"
+   },
+   "spaces": {
+    "ar": "المساحات",
+    "en": "Spaces"
+   },
+   "new_space": {
+    "ar": "مساحة جديدة",
+    "en": "New space"
+   },
+   "space_name": {
+    "ar": "اسم المساحة",
+    "en": "Space name"
+   },
+   "folders": {
+    "ar": "فولدرز",
+    "en": "Folders"
+   },
+   "folder": {
+    "ar": "فولدر",
+    "en": "Folder"
+   },
+   "new_folder": {
+    "ar": "فولدر جديد",
+    "en": "New folder"
+   },
+   "folder_name": {
+    "ar": "اسم الفولدر",
+    "en": "Folder name"
+   },
+   "lists": {
+    "ar": "القوايم",
+    "en": "Lists"
+   },
+   "new_list": {
+    "ar": "قايمة جديدة",
+    "en": "New list"
+   },
+   "tasks": {
+    "ar": "المهام",
+    "en": "Tasks"
+   },
+   "new_task": {
+    "ar": "مهمة جديدة",
+    "en": "New task"
+   },
+   "task_title": {
+    "ar": "عنوان المهمة",
+    "en": "Task title"
+   },
+   "task_title_ph": {
+    "ar": "اكتب عنوان المهمة…",
+    "en": "Name the task…"
+   },
+   "task_desc": {
+    "ar": "الوصف",
+    "en": "Description"
+   },
+   "task_desc_ph": {
+    "ar": "تفاصيل المهمة…",
+    "en": "What does done look like?"
+   },
+   "status": {
+    "ar": "الحالة",
+    "en": "Status"
+   },
+   "priority": {
+    "ar": "الأولوية",
+    "en": "Priority"
+   },
+   "urgent": {
+    "ar": "عاجل",
+    "en": "Urgent"
+   },
+   "high": {
+    "ar": "عالي",
+    "en": "High"
+   },
+   "normal": {
+    "ar": "عادي",
+    "en": "Normal"
+   },
+   "low": {
+    "ar": "منخفض",
+    "en": "Low"
+   },
+   "no_priority": {
+    "ar": "بدون",
+    "en": "None"
+   },
+   "assignee": {
+    "ar": "المسؤول",
+    "en": "Assignee"
+   },
+   "me": {
+    "ar": "أنا",
+    "en": "Me"
+   },
+   "tags": {
+    "ar": "تاجات",
+    "en": "Tags"
+   },
+   "tag_ph": {
+    "ar": "اكتب تاج واضغط Enter",
+    "en": "Type a tag and press Enter"
+   },
+   "start_date": {
+    "ar": "تاريخ البدء",
+    "en": "Start date"
+   },
+   "subtasks": {
+    "ar": "مهام فرعية",
+    "en": "Subtasks"
+   },
+   "subtask_ph": {
+    "ar": "مهمة فرعية جديدة…",
+    "en": "New subtask…"
+   },
+   "home": {
+    "ar": "الرئيسية",
+    "en": "Home"
+   },
+   "my_work": {
+    "ar": "شغلي",
+    "en": "My work"
+   },
+   "today_view": {
+    "ar": "النهارده",
+    "en": "Today"
+   },
+   "upcoming": {
+    "ar": "قادم",
+    "en": "Upcoming"
+   },
+   "all_tasks": {
+    "ar": "كل المهام",
+    "en": "All tasks"
+   },
+   "views": {
+    "ar": "العرض",
+    "en": "View"
+   },
+   "view_list": {
+    "ar": "قايمة",
+    "en": "List"
+   },
+   "view_board": {
+    "ar": "بورد",
+    "en": "Board"
+   },
+   "group_by": {
+    "ar": "تجميع",
+    "en": "Group"
+   },
+   "sort_by": {
+    "ar": "ترتيب",
+    "en": "Sort"
+   },
+   "by_status": {
+    "ar": "بالحالة",
+    "en": "Status"
+   },
+   "by_priority": {
+    "ar": "بالأولوية",
+    "en": "Priority"
+   },
+   "by_due": {
+    "ar": "بالاستحقاق",
+    "en": "Due date"
+   },
+   "by_tag": {
+    "ar": "بالتاج",
+    "en": "Tag"
+   },
+   "sort_due": {
+    "ar": "الاستحقاق",
+    "en": "Due date"
+   },
+   "sort_priority": {
+    "ar": "الأولوية",
+    "en": "Priority"
+   },
+   "sort_name": {
+    "ar": "الاسم",
+    "en": "Name"
+   },
+   "sort_created": {
+    "ar": "الأحدث",
+    "en": "Newest"
+   },
+   "no_group": {
+    "ar": "بدون تجميع",
+    "en": "No grouping"
+   },
+   "empty_tasks": {
+    "ar": "مفيش مهام هنا",
+    "en": "No tasks here"
+   },
+   "empty_tasks_sub": {
+    "ar": "ابدأ مهمة وحدد لها حالة وموعد.",
+    "en": "Add a task with a status and a date."
+   },
+   "empty_spaces": {
+    "ar": "لسه مفيش مساحات",
+    "en": "No spaces yet"
+   },
+   "empty_spaces_sub": {
+    "ar": "المساحة بتجمع شغل من نوع واحد: شغل، بيت، تعلم…",
+    "en": "A space groups one kind of work: job, home, learning…"
+   },
+   "open_tasks": {
+    "ar": "مهام مفتوحة",
+    "en": "Open tasks"
+   },
+   "due_today": {
+    "ar": "مستحقة النهارده",
+    "en": "Due today"
+   },
+   "overdue_tasks": {
+    "ar": "متأخرة",
+    "en": "Overdue"
+   },
+   "completed": {
+    "ar": "مكتملة",
+    "en": "Completed"
+   },
+   "statuses": {
+    "ar": "الحالات",
+    "en": "Statuses"
+   },
+   "manage_statuses": {
+    "ar": "إدارة الحالات",
+    "en": "Manage statuses"
+   },
+   "status_name": {
+    "ar": "اسم الحالة",
+    "en": "Status name"
+   },
+   "add_status": {
+    "ar": "حالة جديدة",
+    "en": "Add status"
+   },
+   "group_notstarted": {
+    "ar": "لم تبدأ",
+    "en": "Not started"
+   },
+   "group_active": {
+    "ar": "شغال",
+    "en": "Active"
+   },
+   "group_done": {
+    "ar": "خلص بس لسه مفتوح",
+    "en": "Done"
+   },
+   "group_closed": {
+    "ar": "مقفول",
+    "en": "Closed"
+   },
+   "quick_add_ph": {
+    "ar": "اكتب المهمة واضغط Enter",
+    "en": "Type a task and press Enter"
+   },
+   "activity": {
+    "ar": "النشاط",
+    "en": "Activity"
+   },
+   "created": {
+    "ar": "اتعملت",
+    "en": "Created"
+   },
+   "updated": {
+    "ar": "اتعدلت",
+    "en": "Updated"
+   },
+   "completed_on": {
+    "ar": "خلصت",
+    "en": "Completed"
+   },
+   "confirm_delete_task": {
+    "ar": "حذف المهمة؟",
+    "en": "Delete this task?"
+   },
+   "confirm_delete_space": {
+    "ar": "حذف المساحة؟",
+    "en": "Delete this space?"
+   },
+   "confirm_delete_folder": {
+    "ar": "حذف الفولدر؟",
+    "en": "Delete this folder?"
+   },
+   "confirm_delete_list2": {
+    "ar": "حذف القايمة؟",
+    "en": "Delete this list?"
+   },
+   "open_task": {
+    "ar": "فتح المهمة",
+    "en": "Open task"
+   },
+   "no_date": {
+    "ar": "بدون تاريخ",
+    "en": "No date"
+   },
+   "filters": {
+    "ar": "فلاتر",
+    "en": "Filters"
+   },
+   "all": {
+    "ar": "الكل",
+    "en": "All"
+   },
+   "none_sel": {
+    "ar": "مفيش",
+    "en": "None"
+   },
+   "task_count": {
+    "ar": "مهمة",
+    "en": "tasks"
+   },
+   "demo_note": {
+    "ar": "ده مثال جاهز — امسحه أو عدّل فيه زي ما تحب.",
+    "en": "This is a sample — edit or delete it freely."
+   },
+   "welcome": {
+    "ar": "أهلاً",
+    "en": "Welcome"
+   },
+   "saved": {
+    "ar": "اتحفظ",
+    "en": "Saved"
+   },
+   "loading": {
+    "ar": "بيحمّل…",
+    "en": "Loading…"
+   },
+   "add_space": {
+    "ar": "مساحة جديدة",
+    "en": "New space"
+   },
+   "space": {
+    "ar": "مساحة",
+    "en": "Space"
+   },
+   "add_folder": {
+    "ar": "فولدر جديد",
+    "en": "New folder"
+   },
+   "add_list_short": {
+    "ar": "قايمة",
+    "en": "List"
+   },
+   "group": {
+    "ar": "تجميع",
+    "en": "Group"
+   },
+   "sort": {
+    "ar": "ترتيب",
+    "en": "Sort"
+   },
+   "filter": {
+    "ar": "فلتر",
+    "en": "Filter"
+   },
+   "hide_done": {
+    "ar": "إخفاء المكتمل",
+    "en": "Hide done"
+   },
+   "show_done": {
+    "ar": "إظهار المكتمل",
+    "en": "Show done"
+   },
+   "none_group": {
+    "ar": "بدون تجميع",
+    "en": "No grouping"
+   },
+   "clear_filters": {
+    "ar": "مسح الفلاتر",
+    "en": "Clear filters"
+   },
+   "calendar_view": {
+    "ar": "تقويم",
+    "en": "Calendar"
+   },
+   "list_view": {
+    "ar": "قايمة",
+    "en": "List"
+   },
+   "board_view": {
+    "ar": "بورد",
+    "en": "Board"
+   },
+   "prev": {
+    "ar": "السابق",
+    "en": "Previous"
+   },
+   "next": {
+    "ar": "التالي",
+    "en": "Next"
+   },
+   "this_month": {
+    "ar": "الشهر ده",
+    "en": "This month"
+   },
+   "statuses_count": {
+    "ar": "حالة",
+    "en": "statuses"
+   },
+   "task_key": {
+    "ar": "رقم",
+    "en": "ID"
+   },
+   "overdue_short": {
+    "ar": "متأخر",
+    "en": "Late"
+   },
+   "due_soon": {
+    "ar": "قريب",
+    "en": "Soon"
+   },
+   "no_due": {
+    "ar": "بدون تاريخ",
+    "en": "No date"
+   },
+   "no_tasks": {
+    "ar": "مفيش مهام",
+    "en": "No tasks"
+   },
+   "add_task_hint": {
+    "ar": "اكتب المهمة واضغط Enter",
+    "en": "Type a task, press Enter"
+   },
+   "open_list": {
+    "ar": "فتح القايمة",
+    "en": "Open list"
+   },
+   "folder_empty": {
+    "ar": "الفولدر فاضي",
+    "en": "Folder is empty"
+   },
+   "move_to_list": {
+    "ar": "نقل إلى قايمة",
+    "en": "Move to list"
+   },
+   "completed_tasks": {
+    "ar": "مهام مكتملة",
+    "en": "Completed"
+   },
+   "activity_log": {
+    "ar": "النشاط",
+    "en": "Activity"
+   },
+   "created_at": {
+    "ar": "اتعملت",
+    "en": "Created"
+   },
+   "updated_at": {
+    "ar": "آخر تعديل",
+    "en": "Updated"
+   },
+   "closed_at": {
+    "ar": "اتقفلت",
+    "en": "Closed"
+   },
+   "tags_add": {
+    "ar": "إضافة تاج",
+    "en": "Add tag"
+   },
+   "no_tags": {
+    "ar": "بدون تاجات",
+    "en": "No tags"
+   },
+   "search_all": {
+    "ar": "دوّر في كل المساحات…",
+    "en": "Search every space…"
+   },
+   "sidebar_toggle": {
+    "ar": "القايمة الجانبية",
+    "en": "Sidebar"
+   },
+   "new_task_short": {
+    "ar": "مهمة جديدة",
+    "en": "New task"
+   },
+   "space_color": {
+    "ar": "لون المساحة",
+    "en": "Space colour"
+   },
+   "manage_statuses_hint": {
+    "ar": "الحالات بتتحكم في أعمدة البورد والتجميع.",
+    "en": "Statuses drive the board columns and grouping."
+   },
+   "select": {
+    "ar": "تحديد",
+    "en": "Select"
+   },
+   "timeline": {
+    "ar": "تايم لاين",
+    "en": "Timeline"
+   }
+  }
+ },
+ "schema": {
+  "database": {
+   "name": "flow-suite",
+   "store": "docs",
+   "version": 1
+  },
+  "keys": {
+   "flowboard": "flowboard-v1",
+   "flowspace": "flowspace-v1"
+  },
+  "persistence": "IndexedDB (localStorage fallback), debounced 250ms; export/import JSON",
+  "flowboard": {
+   "version": "number",
+   "updatedAt": "ISO string",
+   "boards": [
+    {
+     "id": "string",
+     "title": "string",
+     "desc": "string",
+     "color": "board gradient id",
+     "starred": "boolean",
+     "labels": [
+      {
+       "id": "string",
+       "name": "string",
+       "color": "hex"
+      }
+     ],
+     "rules": {
+      "autoDue": "boolean",
+      "autoMoveDone": "boolean"
+     },
+     "archive": {
+      "cards": [
+       "card"
+      ],
+      "lists": [
+       "list"
+      ]
+     },
+     "templates": [
+      {
+       "id": "string",
+       "name": "string",
+       "card": "card"
+      }
+     ],
+     "lists": [
+      {
+       "id": "string",
+       "name": "string",
+       "color": "hex",
+       "collapsed": "boolean",
+       "cards": [
+        "card"
+       ]
+      }
+     ]
+    }
+   ],
+   "card": {
+    "id": "string",
+    "title": "string",
+    "desc": "string",
+    "labelIds": [
+     "string"
+    ],
+    "checklist": [
+     {
+      "id": "string",
+      "text": "string",
+      "done": "boolean"
+     }
+    ],
+    "due": "YYYY-MM-DD | null",
+    "dueTime": "HH:mm | null",
+    "reminder": "minutes | null",
+    "done": "boolean",
+    "cover": "hex | null",
+    "stickers": [
+     "emoji"
+    ],
+    "customFields": "object",
+    "comments": [
+     {
+      "id": "string",
+      "text": "string",
+      "at": "ISO"
+     }
+    ],
+    "attachments": [
+     {
+      "id": "string",
+      "name": "string",
+      "url": "string"
+     }
+    ],
+    "type": "story|bug|task|null",
+    "mirrorOf": "card id | null"
+   }
+  },
+  "flowspace": {
+   "spaces": [
+    {
+     "id": "string",
+     "name": "string",
+     "color": "hex",
+     "folders": [
+      {
+       "id": "string",
+       "name": "string",
+       "lists": [
+        "list"
+       ]
+      }
+     ],
+     "lists": [
+      "list"
+     ],
+     "statuses": [
+      {
+       "id": "string",
+       "name": {
+        "ar": "string",
+        "en": "string"
+       },
+       "color": "hex",
+       "closed": "boolean"
+      }
+     ]
+    }
+   ],
+   "list": {
+    "id": "string",
+    "name": "string",
+    "statuses": [
+     "status"
+    ],
+    "fields": [
+     {
+      "id": "string",
+      "name": "string",
+      "type": "dropdown|date|checkbox|number|text",
+      "options": [
+       "string"
+      ]
+     }
+    ],
+    "tasks": [
+     "task"
+    ]
+   },
+   "task": {
+    "id": "string",
+    "key": "string",
+    "title": "string",
+    "desc": "string",
+    "statusId": "string",
+    "priority": "urgent|high|normal|low|null",
+    "due": "YYYY-MM-DD | null",
+    "start": "YYYY-MM-DD | null",
+    "tags": [
+     "string"
+    ],
+    "estimate": "number|null",
+    "spent": "number|null",
+    "subtasks": [
+     {
+      "id": "string",
+      "title": "string",
+      "done": "boolean"
+     }
+    ],
+    "checklist": [
+     {
+      "id": "string",
+      "text": "string",
+      "done": "boolean",
+      "due": "date|null"
+     }
+    ],
+    "custom": "object",
+    "comments": [
+     {
+      "id": "string",
+      "text": "string",
+      "at": "ISO"
+     }
+    ],
+    "activity": [
+     {
+      "id": "string",
+      "at": "ISO",
+      "text": "string"
+     }
+    ]
+   },
+   "automations": [
+    {
+     "id": "string",
+     "when": {
+      "status": "statusId"
+     },
+     "then": {
+      "kind": "priority|due|tag|move|notify",
+      "value": "string"
+     }
+    }
+   ],
+   "notifs": [
+    {
+     "id": "string",
+     "text": "string",
+     "at": "ISO",
+     "read": "boolean"
+    }
+   ]
+  }
+ }
+}
